@@ -9,7 +9,7 @@ it('searches path names without hiding null versus missing or changing full evid
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'absent'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();
 });
 it('shows explicit truncated-search limits on large saved values',()=>{
- render(<RetainedJsonPathComparison baselinePresent baseline={Object.fromEntries(Array.from({length:250},(_,i)=>[String(i),i]))} inspectedPresent={false} inspected={undefined}/>);expect(screen.getByRole('status').textContent).toContain('Path preview limited to 200 paths and 8 levels');expect(screen.getByText('200 matching paths of 200 displayed paths.')).toBeTruthy();
+ render(<RetainedJsonPathComparison baselinePresent baseline={Object.fromEntries(Array.from({length:250},(_,i)=>[String(i),i]))} inspectedPresent={false} inspected={undefined}/>);expect(screen.getByText(/Path preview limited to 200 paths and 8 levels/).textContent).toContain('Path preview limited to 200 paths and 8 levels');expect(screen.getByText('200 matching paths of 200 displayed paths.')).toBeTruthy();
 });
 
 it('combines full-preview presence and type counts with search and resets only path review',()=>{
@@ -20,4 +20,13 @@ it('combines full-preview presence and type counts with search and resets only p
  fireEvent.change(focus,{target:{value:'type'}});expect(screen.getByText('/changed')).toBeTruthy();
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:''}});fireEvent.change(focus,{target:{value:'baseline'}});rerender(<RetainedJsonPathComparison baselinePresent baseline={{right:0,changed:'0',same:true}} inspectedPresent inspected={{left:null,changed:0,same:false}}/>);expect(screen.getByText('/right')).toBeTruthy();expect(screen.queryByText('/left')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((focus as HTMLSelectElement).value).toBe('all');expect(screen.getByText('5 matching paths of 5 displayed paths.')).toBeTruthy();
+});
+
+it('pages all bounded path matches and resets page on search and focus without altering inputs',()=>{
+ const left=Object.fromEntries(Array.from({length:45},(_,i)=>[`key${String(i).padStart(2,'0')}`,i]));render(<RetainedJsonPathComparison baselinePresent baseline={left} inspectedPresent inspected={{key00:null}}/>);
+ expect(screen.getByText('Path page 1 of 3. Showing matching paths 1 through 20 of 46.')).toBeTruthy();expect(screen.queryByText('/key44')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));expect(screen.getByText('/key44')).toBeTruthy();expect(screen.queryByText('/key00')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Previous nested path page'}));expect(screen.getByText('Path page 2 of 3. Showing matching paths 21 through 40 of 46.')).toBeTruthy();
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'key44'}});expect(screen.getByText('Path page 1 of 1. Showing matching paths 1 through 1 of 1.')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));fireEvent.change(screen.getByRole('combobox'),{target:{value:'type'}});expect(screen.getByText('Path page 1 of 1. Showing matching paths 1 through 1 of 1.')).toBeTruthy();expect(screen.getByText('/key00')).toBeTruthy();expect(Object.keys(left).length).toBe(45);
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'no-match'}});expect(screen.queryByRole('region',{name:'Nested recorded JSON path pages'})).toBeNull();
 });
