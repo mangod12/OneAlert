@@ -6,8 +6,18 @@ it('searches path names without hiding null versus missing or changing full evid
  render(<RetainedJsonPathComparison baselinePresent baseline={{'a/b':null,list:[false]}} inspectedPresent inspected={{list:[0]}}/>);
  expect(screen.getByText('/a~1b')).toBeTruthy();expect(screen.getByText('Baseline: null. Inspected: missing.')).toBeTruthy();
  fireEvent.change(screen.getByRole('searchbox',{name:'Search nested recorded JSON paths'}),{target:{value:' /LIST/0 '}});expect(screen.getByText('1 matching paths of 4 displayed paths.')).toBeTruthy();expect(screen.getByText('Baseline: boolean. Inspected: number.')).toBeTruthy();
- fireEvent.change(screen.getByRole('searchbox'),{target:{value:'absent'}});expect(screen.getByText('No displayed paths match this literal path search.')).toBeTruthy();
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'absent'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();
 });
 it('shows explicit truncated-search limits on large saved values',()=>{
  render(<RetainedJsonPathComparison baselinePresent baseline={Object.fromEntries(Array.from({length:250},(_,i)=>[String(i),i]))} inspectedPresent={false} inspected={undefined}/>);expect(screen.getByRole('status').textContent).toContain('Path preview limited to 200 paths and 8 levels');expect(screen.getByText('200 matching paths of 200 displayed paths.')).toBeTruthy();
+});
+
+it('combines full-preview presence and type counts with search and resets only path review',()=>{
+ const {rerender}=render(<RetainedJsonPathComparison baselinePresent baseline={{left:null,changed:0,same:false}} inspectedPresent inspected={{right:0,changed:'0',same:true}}/>);
+ const focus=screen.getByRole('combobox',{name:'Nested recorded JSON path focus'});expect(screen.getByRole('option',{name:'All preview paths (5)'})).toBeTruthy();expect(screen.getByRole('option',{name:'Different recorded types (1)'})).toBeTruthy();
+ fireEvent.change(focus,{target:{value:'baseline'}});expect(screen.getByText('/left')).toBeTruthy();expect(screen.queryByText('/right')).toBeNull();
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'changed'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();expect(screen.getByRole('option',{name:'Baseline-only paths (1)'})).toBeTruthy();
+ fireEvent.change(focus,{target:{value:'type'}});expect(screen.getByText('/changed')).toBeTruthy();
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:''}});fireEvent.change(focus,{target:{value:'baseline'}});rerender(<RetainedJsonPathComparison baselinePresent baseline={{right:0,changed:'0',same:true}} inspectedPresent inspected={{left:null,changed:0,same:false}}/>);expect(screen.getByText('/right')).toBeTruthy();expect(screen.queryByText('/left')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((focus as HTMLSelectElement).value).toBe('all');expect(screen.getByText('5 matching paths of 5 displayed paths.')).toBeTruthy();
 });
