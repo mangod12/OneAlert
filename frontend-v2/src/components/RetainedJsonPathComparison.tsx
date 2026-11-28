@@ -3,17 +3,22 @@ import { retainedJsonPaths } from '../utils/retainedJsonPaths';
 
 export function RetainedJsonPathComparison({ baselinePresent, baseline, inspectedPresent, inspected }: { baselinePresent: boolean; baseline: unknown; inspectedPresent: boolean; inspected: unknown }) {
   const [search, setSearch] = useState('');
+  const [focus, setFocus] = useState('all');
   const result = retainedJsonPaths(baselinePresent, baseline, inspectedPresent, inspected);
-  const paths = result.paths.filter(item => (item.pointer || '(root)').toLowerCase().includes(search.trim().toLowerCase()));
+  const matchesFocus = (item: (typeof result.paths)[number], selected: string) => selected === 'all' || (selected === 'baseline' ? item.baselinePresent && !item.inspectedPresent : selected === 'inspected' ? !item.baselinePresent && item.inspectedPresent : selected === 'both' ? item.baselinePresent && item.inspectedPresent : item.baselinePresent && item.inspectedPresent && item.baselineType !== item.inspectedType);
+  const paths = result.paths.filter(item => matchesFocus(item, focus) && (item.pointer || '(root)').toLowerCase().includes(search.trim().toLowerCase()));
   const value = (present: boolean, value: unknown) => !present ? 'Not recorded' : value !== null && typeof value === 'object' ? Array.isArray(value) ? `Array (${value.length} items)` : `Object (${Object.keys(value).length} keys)` : JSON.stringify(value);
   return <section aria-label="Nested recorded JSON path comparison" className="min-w-0 space-y-2 rounded border border-surface-600 p-2">
     <p className="font-semibold text-surface-100">Nested recorded JSON paths</p>
     <p className="text-surface-400">Paths are relative JSON Pointers within this compared field. The root is the whole field; / separates keys, ~1 means / and ~0 means ~. Array positions are zero-based, not event IDs. Missing paths differ from recorded null. This shows recorded presence, types and scalar values, not event identity, chronology or a threat verdict.</p>
     <label className="block text-surface-300">Search recorded JSON paths<input type="search" aria-label="Search nested recorded JSON paths" maxLength={200} value={search} onChange={event => setSearch(event.target.value)} className="mt-1 min-h-9 w-full min-w-0 rounded border border-surface-600 bg-surface-950 px-2 text-surface-100" /></label>
+    <label className="block text-surface-300">Recorded path presence and type<select aria-label="Nested recorded JSON path focus" value={focus} onChange={event => setFocus(event.target.value)} className="mt-1 block min-h-9 w-full min-w-0 rounded border border-surface-600 bg-surface-950 px-2 text-surface-100">{[['all','All preview paths'],['baseline','Baseline-only paths'],['inspected','Inspected-only paths'],['both','Present on both sides'],['type','Different recorded types']].map(([key,label]) => <option key={key} value={key}>{label} ({result.paths.filter(item => matchesFocus(item,key)).length})</option>)}</select></label>
+    <p className="text-surface-400">Focus counts use this bounded preview before path search, including root and container paths. Different types requires presence on both sides; missing is not a type change. Presence does not mean equal values. Swapping comparison sides keeps focus selected and follows the new side roles.</p>
+    {(search || focus !== 'all') && <button type="button" onClick={() => { setSearch(''); setFocus('all'); }} className="min-h-9 rounded border border-surface-600 px-3 py-2 text-primary-300">Reset nested path review</button>}
     <p aria-live="polite" className="text-surface-300">{paths.length} matching paths of {result.paths.length} displayed paths.</p>
     {result.truncated && <p role="status" className="text-warning">Path preview limited to 200 paths and 8 levels below the root. Search covers only this preview, not omitted paths. Full original values and compared-field downloads above are unchanged.</p>}
     <p className="text-surface-400">Containers show their recorded size, not a scalar or equality claim. Field downloads above still include the full original field on both sides, regardless of path search. This path preview sends no request.</p>
-    {!paths.length && <p className="text-surface-300">No displayed paths match this literal path search.</p>}
+    {!paths.length && <p className="text-surface-300">No displayed paths match this path search and focus.</p>}
     <div className="max-h-96 space-y-2 overflow-auto">{paths.map(item => <article key={item.pointer} className="min-w-0 rounded border border-surface-700 p-2"><p className="break-all font-mono text-surface-100">{item.pointer || '(root)'}</p><p className="text-surface-400">Baseline: {item.baselineType}. Inspected: {item.inspectedType}.</p><pre className="whitespace-pre-wrap break-all text-surface-300">Baseline: {value(item.baselinePresent, item.baseline)}{'\n'}Inspected: {value(item.inspectedPresent, item.inspected)}</pre></article>)}</div>
   </section>;
 }
