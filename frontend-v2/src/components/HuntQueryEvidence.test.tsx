@@ -640,3 +640,10 @@ it('indexes every matching compared field across pages without changing the orig
  fireEvent.click(screen.getByRole('button',{name:'Swap retained comparison sides'}));expect(within(select).getAllByRole('option').length).toBe(2);
  fireEvent.change(screen.getByRole('searchbox',{name:'Search retained row comparison for query 1'}),{target:{value:'no-match'}});expect(screen.queryByRole('region',{name:'Compared field navigation for query 1'})).toBeNull();
 });
+
+it('opens bounded nested paths on demand and follows swapped sides without changing original downloads',()=>{
+ render(<HuntQueryEvidence index={0} result={{rows:[{nested:{'a/b':null,list:[false]}},{nested:{list:[0]}}]}}/>);fireEvent.click(screen.getByRole('button',{name:'Inspect retained row 1'}));fireEvent.click(screen.getByRole('button',{name:'Use this retained row as comparison baseline'}));fireEvent.click(screen.getByRole('button',{name:'Inspect retained row 2'}));fireEvent.click(screen.getByText('Read full compared field values'));
+ expect(screen.queryByRole('region',{name:'Nested recorded JSON path comparison'})).toBeNull();fireEvent.click(screen.getByText('Browse nested recorded JSON paths'));let paths=screen.getByRole('region',{name:'Nested recorded JSON path comparison'});expect(within(paths).getByText('Baseline: null. Inspected: missing.')).toBeTruthy();fireEvent.change(within(paths).getByRole('searchbox'),{target:{value:'/a~1b'}});
+ fireEvent.click(screen.getByRole('button',{name:'Swap retained comparison sides'}));paths=screen.getByRole('region',{name:'Nested recorded JSON path comparison'});expect(within(paths).getByText('Baseline: missing. Inspected: null.')).toBeTruthy();expect((within(paths).getByRole('searchbox') as HTMLInputElement).value).toBe('/a~1b');
+ fireEvent.click(screen.getByText('Browse nested recorded JSON paths'));expect(screen.queryByRole('region',{name:'Nested recorded JSON path comparison'})).toBeNull();
+});

@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { retainedJsonPaths } from './retainedJsonPaths';
+describe('retained JSON paths',()=>{
+ it('preserves typed presence, null, array indices and escaped keys',()=>{
+  const result=retainedJsonPaths(true,{'a/b':{'~':null},list:[false,0],empty:{}},true,{'a/b':{},list:['false'],empty:[]});
+  expect(result.truncated).toBe(false);expect(result.paths.map(item=>item.pointer)).toEqual(['','/a~1b','/a~1b/~0','/list','/list/0','/list/1','/empty']);
+  expect(result.paths[2]).toMatchObject({baselinePresent:true,baseline:null,baselineType:'null',inspectedPresent:false,inspectedType:'missing'});
+  expect(result.paths[4]).toMatchObject({baseline:false,baselineType:'boolean',inspected:'false',inspectedType:'string'});expect(result.paths[6]).toMatchObject({baselineType:'object',inspectedType:'array'});
+ });
+ it('distinguishes absent roots and scalar roots while descending the present container',()=>{
+  expect(retainedJsonPaths(false,undefined,true,null).paths[0]).toMatchObject({baselineType:'missing',inspectedType:'null'});
+  expect(retainedJsonPaths(true,0,true,{key:false}).paths[1]).toMatchObject({pointer:'/key',baselinePresent:false,inspected:false});
+ });
+ it('handles own special keys without inheriting prototype properties',()=>{
+  const left=JSON.parse('{"__proto__":{"constructor":0}}');const result=retainedJsonPaths(true,left,true,{});expect(result.paths[2]).toMatchObject({pointer:'/__proto__/constructor',baseline:0,inspectedPresent:false});
+ });
+ it('bounds wide and deep previews without changing original values',()=>{
+  const wide=Object.fromEntries(Array.from({length:250},(_,i)=>[String(i),i]));const result=retainedJsonPaths(true,wide,false,undefined);expect(result.paths.length).toBe(200);expect(result.truncated).toBe(true);expect(Object.keys(wide).length).toBe(250);
+  let deep:unknown=null;for(let i=0;i<12;i++)deep={child:deep};const d=retainedJsonPaths(true,deep,true,deep);expect(d.paths.length).toBe(9);expect(d.truncated).toBe(true);
+ });
+ it('does not mark exact bounds truncated unless paths are omitted',()=>{
+  expect(retainedJsonPaths(true,Object.fromEntries(Array.from({length:199},(_,i)=>[String(i),null])),false,undefined).truncated).toBe(false);
+ });
+});
