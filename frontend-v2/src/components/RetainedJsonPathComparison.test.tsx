@@ -100,3 +100,15 @@ it('navigates every previewed container despite scalar focus and search, with ex
 it('resets only the nested page when selecting an array branch with existing search',()=>{
  const value={array:Array.from({length:45},(_,i)=>i),other:{child:0}};render(<RetainedJsonPathComparison baselinePresent baseline={value} inspectedPresent inspected={value}/>);fireEvent.change(screen.getByRole('searchbox'),{target:{value:'array'}});fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON branch'}),{target:{value:'/array'}});expect(screen.getByText('Path page 1 of 3. Showing matching paths 1 through 20 of 46.')).toBeTruthy();expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('array');
 });
+
+
+it('keeps an unavailable selected branch explicit when swapped traversal omits it from the bounded preview',()=>{
+ const many=Object.fromEntries(Array.from({length:210},(_,i)=>[`key${i}`,i]));const {rerender}=render(<RetainedJsonPathComparison baselinePresent baseline={{selected:{x:null}}} inspectedPresent inspected={many}/>);const branch=screen.getByRole('combobox',{name:'Nested recorded JSON branch'});fireEvent.change(branch,{target:{value:'/selected'}});fireEvent.change(screen.getByRole('searchbox'),{target:{value:'x'}});
+ rerender(<RetainedJsonPathComparison baselinePresent baseline={many} inspectedPresent inspected={{selected:{x:null}}}/>);expect((branch as HTMLSelectElement).value).toBe('/selected');expect(screen.getByRole('option',{name:'/selected (not a displayed container)'})).toBeTruthy();expect(screen.getByText(/Selected branch \/selected is not a displayed container/)).toBeTruthy();expect(screen.getByText(/Path preview limited to 200 paths/)).toBeTruthy();expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('x');
+ fireEvent.click(screen.getByRole('button',{name:'Review all nested branches'}));expect((branch as HTMLSelectElement).value).toBe('');expect(screen.queryByText(/Selected branch \/selected is not a displayed container/)).toBeNull();
+});
+
+it('shows a selected path that became scalar without silently changing branch scope',()=>{
+ const {rerender}=render(<RetainedJsonPathComparison baselinePresent baseline={{selected:{x:null}}} inspectedPresent inspected={{selected:{x:null}}}/>);fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON branch'}),{target:{value:'/selected'}});
+ rerender(<RetainedJsonPathComparison baselinePresent baseline={{selected:null}} inspectedPresent inspected={{selected:false}}/>);expect(screen.getByText('Baseline: null. Inspected: boolean.')).toBeTruthy();expect(screen.getByText(/Selected branch \/selected is not a displayed container/)).toBeTruthy();expect(screen.getByText('1 matching paths of 2 displayed paths.')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect(screen.queryByRole('region',{name:'Nested path branch scope'})).toBeNull();
+});
