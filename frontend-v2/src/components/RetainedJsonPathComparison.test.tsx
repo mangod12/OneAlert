@@ -68,3 +68,9 @@ it('downloads all focused preview matches across path pages, including empty res
  fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),{target:{value:'scalarSame'}});fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][0]).toMatchObject({search:'',target:'paths',focus:'scalarSame',previewTotal:46,truncated:false});expect(save.mock.calls[0][0].paths).toHaveLength(45);expect(screen.getByText('Path page 3 of 3. Showing matching paths 41 through 45 of 45.')).toBeTruthy();
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'no-match'}});fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[1][0].paths).toEqual([]);expect(save.mock.calls[1][0].search).toBe('no-match');
 });
+
+
+it('passes CSV the same all-page matches and explicit format without changing JSON',()=>{
+ const save=vi.fn();render(<RetainedJsonPathComparison baselinePresent baseline={{x:null}} inspectedPresent inspected={{x:false}} onExport={save}/>);fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),{target:{value:'scalarChanged'}});
+ fireEvent.click(screen.getByRole('button',{name:'Download nested path review CSV'}));fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][1]).toBe('csv');expect(save.mock.calls[1][1]).toBe('json');expect(save.mock.calls[0][0]).toEqual(save.mock.calls[1][0]);expect(save.mock.calls[0][0].paths).toHaveLength(1);
+});
