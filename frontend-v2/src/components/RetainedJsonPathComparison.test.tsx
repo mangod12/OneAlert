@@ -74,3 +74,17 @@ it('passes CSV the same all-page matches and explicit format without changing JS
  const save=vi.fn();render(<RetainedJsonPathComparison baselinePresent baseline={{x:null}} inspectedPresent inspected={{x:false}} onExport={save}/>);fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),{target:{value:'scalarChanged'}});
  fireEvent.click(screen.getByRole('button',{name:'Download nested path review CSV'}));fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][1]).toBe('csv');expect(save.mock.calls[1][1]).toBe('json');expect(save.mock.calls[0][0]).toEqual(save.mock.calls[1][0]);expect(save.mock.calls[0][0].paths).toHaveLength(1);
 });
+
+
+it('reviews an exact escaped container branch without similarly named siblings and exports branch scope',()=>{
+ const save=vi.fn();const left={'a/b':{child:null},'a/b-other':{child:1},other:{child:2}};render(<RetainedJsonPathComparison baselinePresent baseline={left} inspectedPresent inspected={left} onExport={save}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Review nested branch /a~1b'}));expect(screen.getByText('/a~1b/child')).toBeTruthy();expect(screen.queryByText('/a~1b-other')).toBeNull();expect(screen.getByRole('option',{name:'All preview paths (2)'})).toBeTruthy();
+ fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),{target:{value:'scalarSame'}});fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][0].branch).toBe('/a~1b');expect(save.mock.calls[0][0].paths.map((p:{pointer:string})=>p.pointer)).toEqual(['/a~1b/child']);
+ fireEvent.click(screen.getByRole('button',{name:'Review all nested branches'}));expect(screen.getByRole('option',{name:'Same scalar values (3)'})).toBeTruthy();expect((screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}) as HTMLSelectElement).value).toBe('scalarSame');
+});
+
+it('keeps search and focus on branch navigation, resets pages and clears branch on reset',()=>{
+ const value={list:Array.from({length:45},(_,i)=>i)};render(<RetainedJsonPathComparison baselinePresent baseline={value} inspectedPresent inspected={value}/>);
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'list'}});fireEvent.click(screen.getByRole('button',{name:'Review nested branch /list'}));expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('list');expect(screen.getByText('Path page 1 of 3. Showing matching paths 1 through 20 of 46.')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));fireEvent.click(screen.getByRole('button',{name:'Review all nested branches'}));expect(screen.getByText('Path page 1 of 3. Showing matching paths 1 through 20 of 46.')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Review nested branch /list'}));fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect(screen.queryByRole('region',{name:'Nested path branch scope'})).toBeNull();expect(screen.getByText('47 matching paths of 47 displayed paths.')).toBeTruthy();
+});

@@ -276,3 +276,9 @@ it('exports typed nested path CSV with formula protection, container privacy and
  const csv=huntNestedPathReviewCsv(result,0,1,2,'=field',review);expect(csv.startsWith('\ufeff')).toBe(true);expect(csv).toContain('"\'=field"');expect(csv).toContain('"\' \t=SUM(1)"');expect(csv).toContain('"null","null","","true","boolean","false"');expect(csv).not.toContain('private');expect(csv).not.toContain('hidden');expect(csv).toContain('"baseline_container_size"');expect(csv.split('\r\n').length).toBe(review.paths.length+2);
  const empty=huntNestedPathReviewCsv(result,0,1,2,'=field',{...review,paths:[]});expect(empty.split('\r\n').length).toBe(3);expect(empty).toContain('"0","true","false",""');expect(empty).toContain('path_present=false');
 });
+
+
+it('records explicit nested branch scope in JSON and CSV and defaults older reviews to all branches',()=>{
+ const result={rows:[{nested:{branch:{x:1}}},{nested:{branch:{x:2}}}]};const preview=retainedJsonPaths(true,result.rows[0].nested,true,result.rows[1].nested);const review={search:'',target:'paths',focus:'all',branch:'/branch',paths:preview.paths.filter(item=>item.pointer.startsWith('/branch')),previewTotal:preview.paths.length,truncated:false};
+ expect(JSON.parse(huntNestedPathReviewJson(result,0,1,2,'nested',review,'fixed')).inspection.branch).toBe('/branch');expect(huntNestedPathReviewCsv(result,0,1,2,'nested',review)).toContain('"all","/branch"');expect(JSON.parse(huntNestedPathReviewJson(result,0,1,2,'nested',{...review,branch:undefined},'fixed')).inspection.branch).toBe('');
+});
