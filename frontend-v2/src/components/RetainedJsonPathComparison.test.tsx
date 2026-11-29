@@ -45,3 +45,19 @@ it('keeps scope and truncation visible while grouping detailed guidance behind a
  expect(screen.getByText('Saved JSON only. Missing is not null. Search and focus cover a bounded preview; original field downloads stay complete.')).toBeTruthy();
  const summary=screen.getByText('Path notation, search and preview limits');expect(summary.closest('details')?.open).toBe(false);expect(screen.getByText(/Path preview limited to 200 paths and 8 levels/).closest('details')).toBeNull();expect(screen.getByRole('searchbox')).toBeTruthy();expect(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'})).toBeTruthy();
 });
+
+
+it('focuses typed scalar differences without treating containers or missing as scalar values',()=>{
+ render(<RetainedJsonPathComparison baselinePresent baseline={{same:null,number:0,typed:false,left:1,list:[1],empty:{}}} inspectedPresent inspected={{same:null,number:1,typed:'false',right:1,list:[1],empty:[]}}/>);
+ const focus=screen.getByRole('combobox',{name:'Nested recorded JSON path focus'});
+ expect(screen.getByRole('option',{name:'Different scalar values (2)'})).toBeTruthy();expect(screen.getByRole('option',{name:'Same scalar values (2)'})).toBeTruthy();
+ fireEvent.change(focus,{target:{value:'scalarChanged'}});expect(screen.getByText('/number')).toBeTruthy();expect(screen.getByText('/typed')).toBeTruthy();expect(screen.queryByText('/left')).toBeNull();expect(screen.queryByText('/empty')).toBeNull();expect(screen.queryByText('(root)')).toBeNull();
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'same'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();expect(screen.getByRole('option',{name:'Different scalar values (2)'})).toBeTruthy();
+ fireEvent.change(focus,{target:{value:'scalarSame'}});expect(screen.getByText('/same')).toBeTruthy();expect(screen.getByText('Baseline: null. Inspected: null.')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((focus as HTMLSelectElement).value).toBe('all');
+});
+
+it('counts scalar equality after a side swap and resets page for scalar focus',()=>{
+ const left=Object.fromEntries(Array.from({length:45},(_,i)=>[`key${i}`,i]));const {rerender}=render(<RetainedJsonPathComparison baselinePresent baseline={left} inspectedPresent inspected={{key0:0,key44:100}}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));const focus=screen.getByRole('combobox',{name:'Nested recorded JSON path focus'});fireEvent.change(focus,{target:{value:'scalarChanged'}});expect(screen.getByText('Path page 1 of 1. Showing matching paths 1 through 1 of 1.')).toBeTruthy();expect(screen.getByText('/key44')).toBeTruthy();
+ rerender(<RetainedJsonPathComparison baselinePresent baseline={{key0:0,key44:100}} inspectedPresent inspected={left}/>);expect(screen.getByText('/key44')).toBeTruthy();expect(screen.getByText('/key44').closest('article')?.querySelector('pre')?.textContent).toBe('Baseline: 100\nInspected: 44');expect(screen.getByRole('option',{name:'Same scalar values (1)'})).toBeTruthy();
+});
