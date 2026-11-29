@@ -28,3 +28,22 @@ export function retainedJsonPaths(baselinePresent: boolean, baseline: unknown, i
   visit('', baselinePresent, baseline, inspectedPresent, inspected, 0);
   return { paths, truncated };
 }
+
+
+export interface RetainedJsonPathReview {
+  search: string;
+  target: string;
+  focus: string;
+  paths: RetainedJsonPath[];
+  previewTotal: number;
+  truncated: boolean;
+}
+
+// Only displayed matches are exported. Containers never pull in hidden child values.
+export function retainedJsonPathReview(review: RetainedJsonPathReview) {
+  const side = (present: boolean, value: unknown, recordedType: string) => ({ present, type: recordedType,
+    ...(present && container(value) ? { container_size: Object.keys(value).length } : present ? { scalar: value } : {}) });
+  return { inspection: { search: review.search, search_target: review.target, focus: review.focus },
+    preview_path_count: review.previewTotal, matching_path_count: review.paths.length, preview_truncated: review.truncated,
+    paths: review.paths.map(item => ({ pointer: item.pointer, baseline: side(item.baselinePresent, item.baseline, item.baselineType), inspected: side(item.inspectedPresent, item.inspected, item.inspectedType) })) };
+}

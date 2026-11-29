@@ -1,5 +1,5 @@
 import { cleanup,fireEvent,render,screen } from '@testing-library/react';
-import { afterEach,expect,it } from 'vitest';
+import { afterEach,expect,it,vi } from 'vitest';
 import { RetainedJsonPathComparison } from './RetainedJsonPathComparison';
 afterEach(cleanup);
 it('searches path names without hiding null versus missing or changing full evidence',()=>{
@@ -60,4 +60,11 @@ it('counts scalar equality after a side swap and resets page for scalar focus',(
  const left=Object.fromEntries(Array.from({length:45},(_,i)=>[`key${i}`,i]));const {rerender}=render(<RetainedJsonPathComparison baselinePresent baseline={left} inspectedPresent inspected={{key0:0,key44:100}}/>);
  fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));const focus=screen.getByRole('combobox',{name:'Nested recorded JSON path focus'});fireEvent.change(focus,{target:{value:'scalarChanged'}});expect(screen.getByText('Path page 1 of 1. Showing matching paths 1 through 1 of 1.')).toBeTruthy();expect(screen.getByText('/key44')).toBeTruthy();
  rerender(<RetainedJsonPathComparison baselinePresent baseline={{key0:0,key44:100}} inspectedPresent inspected={left}/>);expect(screen.getByText('/key44')).toBeTruthy();expect(screen.getByText('/key44').closest('article')?.querySelector('pre')?.textContent).toBe('Baseline: 100\nInspected: 44');expect(screen.getByRole('option',{name:'Same scalar values (1)'})).toBeTruthy();
+});
+
+
+it('downloads all focused preview matches across path pages, including empty results without changing review',()=>{
+ const save=vi.fn();const baseline=Object.fromEntries(Array.from({length:45},(_,i)=>[`key${i}`,i]));render(<RetainedJsonPathComparison baselinePresent baseline={baseline} inspectedPresent inspected={baseline} onExport={save}/>);
+ fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),{target:{value:'scalarSame'}});fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][0]).toMatchObject({search:'',target:'paths',focus:'scalarSame',previewTotal:46,truncated:false});expect(save.mock.calls[0][0].paths).toHaveLength(45);expect(screen.getByText('Path page 3 of 3. Showing matching paths 41 through 45 of 45.')).toBeTruthy();
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'no-match'}});fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[1][0].paths).toEqual([]);expect(save.mock.calls[1][0].search).toBe('no-match');
 });
