@@ -1,3 +1,5 @@
+import { huntNestedPathReviewJson } from './huntEvidence';
+import { retainedJsonPaths } from './retainedJsonPaths';
 import { huntComparisonInspectionCsv, huntComparisonInspectionJson, huntProfileRowInspectionCsv, huntProfileRowInspectionJson, huntProfileReviewRowsCsv, huntProfileReviewRowsJson, huntProfileReviewCsv, huntProfileReviewJson, huntProfileValueCsv, huntProfileValueJson, huntComparedFieldCsv, huntComparedFieldJson } from './huntEvidence';
 import { describe, expect, it } from 'vitest';
 import { huntRowFieldInspectionCsv, huntRowFieldInspectionJson, huntRowFieldsJson, huntRowFieldsCsv, huntEvidenceJson, compareRetainedHuntRows, huntQueryCsv, huntQueryJson, huntRowJson, huntRowComparisonJson, huntRowComparisonCsv, retainedHuntFieldProfile, huntFieldProfileJson, huntFieldProfileCsv, retainedHuntValueRows, retainedHuntMissingRows, huntProfileMatchesJson, huntProfileMatchesCsv, huntFieldCoverageJson, huntFieldCoverageCsv } from './huntEvidence';
@@ -259,4 +261,11 @@ it('records explicit and default comparison type side in focused exports',()=>{
 
 it('records explicit and default type-transition focus in comparison downloads',()=>{
  const result={rows:[{id:1},{id:'1'}]};const inspection={search:'',status:'all',type:'all',order:'retained',type_transition:'changed',differences_only:false,fields:['id']};expect(JSON.parse(huntComparisonInspectionJson(result,0,1,2,'fixed',inspection)).inspection.type_transition).toBe('changed');expect(huntComparisonInspectionCsv(result,0,1,2,inspection)).toContain('"either","changed","retained"');expect(JSON.parse(huntComparisonInspectionJson(result,0,1,2,'fixed',{...inspection,type_transition:undefined})).inspection.type_transition).toBe('all');
+});
+
+
+it('packages matching nested preview paths with exact field and row provenance but no unrelated fields',()=>{
+ const result={row_count:99,query:{sql:'SELECT saved',description:'Recorded'},rows:[{nested:{'a/b':null,hidden:'private'},unrelated:'never'},{nested:{'a/b':false},unrelated:'never'}]};const preview=retainedJsonPaths(true,result.rows[0].nested,true,result.rows[1].nested);
+ const data=JSON.parse(huntNestedPathReviewJson(result,0,1,2,'nested',{search:'a~1b',target:'paths',focus:'both',paths:preview.paths.filter(item=>item.pointer==='/a~1b'),previewTotal:preview.paths.length,truncated:false},'2026-11-29T00:00:00Z'));
+ expect(data).toMatchObject({format:'onealert.retained-hunt-nested-path-review',field:'nested',query_position:1,baseline_retained_position:1,inspected_retained_position:2,retained_total:2,matching_path_count:1,inspection:{search:'a~1b',search_target:'paths',focus:'both'}});expect(data.query_context.query.sql).toBe('SELECT saved');expect(data.paths[0].baseline.scalar).toBeNull();expect(data.paths[0].inspected.scalar).toBe(false);expect(JSON.stringify(data)).not.toContain('private');expect(JSON.stringify(data)).not.toContain('never');expect(data.query_context.rows).toBeUndefined();
 });

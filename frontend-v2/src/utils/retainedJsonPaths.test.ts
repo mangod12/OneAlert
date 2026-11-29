@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { retainedJsonPaths } from './retainedJsonPaths';
+import { retainedJsonPaths, retainedJsonPathReview } from './retainedJsonPaths';
 describe('retained JSON paths',()=>{
  it('preserves typed presence, null, array indices and escaped keys',()=>{
   const result=retainedJsonPaths(true,{'a/b':{'~':null},list:[false,0],empty:{}},true,{'a/b':{},list:['false'],empty:[]});
@@ -21,4 +21,11 @@ describe('retained JSON paths',()=>{
  it('does not mark exact bounds truncated unless paths are omitted',()=>{
   expect(retainedJsonPaths(true,Object.fromEntries(Array.from({length:199},(_,i)=>[String(i),null])),false,undefined).truncated).toBe(false);
  });
+});
+
+
+it('exports only selected paths with typed presence and no container child blobs',()=>{
+ const result=retainedJsonPaths(true,{'a/b':null,secret:{hidden:'private'},array:[false]},true,{});
+ const review=retainedJsonPathReview({search:'',target:'paths',focus:'all',paths:result.paths.filter(item=>['','/a~1b','/array'].includes(item.pointer)),previewTotal:result.paths.length,truncated:true});
+ expect(review.matching_path_count).toBe(3);expect(review.preview_truncated).toBe(true);expect(review.paths[0]).toEqual({pointer:'',baseline:{present:true,type:'object',container_size:3},inspected:{present:true,type:'object',container_size:0}});expect(review.paths[1]).toEqual({pointer:'/a~1b',baseline:{present:true,type:'null',scalar:null},inspected:{present:false,type:'missing'}});expect(JSON.stringify(review)).not.toContain('private');expect(JSON.stringify(review)).not.toContain('hidden');
 });

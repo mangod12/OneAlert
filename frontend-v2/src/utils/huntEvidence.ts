@@ -1,3 +1,4 @@
+import { retainedJsonPathReview, type RetainedJsonPathReview } from './retainedJsonPaths';
 import type { HuntQueryResult } from '../components/HuntQueryEvidence';
 
 export interface HuntEvidenceResult {
@@ -364,4 +365,14 @@ export function huntProfileRowInspectionCsv(result: HuntQueryResult, index: numb
   const scope = 'Only rows matching both explicit profile review and local row inspection across every matching page, in original retained position order. Full hidden recorded fields and JSON types remain inside row_json. Profile review counts describe the pre-inspection represented basis; matching_inspection_row_count describes this download. Missing field is not recorded null; nonempty text excludes missing. An empty inspection has one summary record with row_present=false. Text formulas are escaped; full query context is in JSON only. No current data, event identity, chronology or threat verdict is inferred. Review sensitive telemetry before sharing; downloading sends nothing to another person.';
   for (const item of evidence.rows.length ? evidence.rows : [null]) table.push([index + 1, field, review.search, review.type, review.frequency, review.order, inspection.field, inspection.type, inspection.search, summary.total, summary.present, summary.missing, summary.recorded_null, summary.distinct, evidence.matching_distinct_count, evidence.matching_retained_count, evidence.matching_inspection_row_count, result.row_count, item !== null, item ? item.retained_row_position : '', item ? JSON.stringify(item.row) : '', scope]);
   return '\ufeff' + table.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+
+export function huntNestedPathReviewJson(result: HuntQueryResult, index: number, baselineRow: number, inspectedRow: number, field: string, review: RetainedJsonPathReview, exportedAt: string): string {
+  const source = JSON.parse(huntComparedFieldJson(result, index, baselineRow, inspectedRow, field, exportedAt));
+  return JSON.stringify({ format: 'onealert.retained-hunt-nested-path-review', version: 1, exported_at: exportedAt,
+    query_position: source.query_position, baseline_retained_position: baselineRow, inspected_retained_position: inspectedRow,
+    retained_total: source.retained_total, field, query_context: source.query_context,
+    scope: 'Only matching paths in this bounded saved JSON preview across all path pages, not full original field values or omitted paths. Relative JSON Pointers use an empty root, escaped keys and zero-based array positions. Missing is not null. Containers include size only, not child values. Scalar values and unchanged recorded query context may contain sensitive telemetry. Not event identity, chronology, a threat verdict or live data. Review before sharing. Raw JSON has no spreadsheet formula protection. Downloading sends nothing to another person.',
+    ...retainedJsonPathReview(review) }, null, 2) + '\n';
 }
