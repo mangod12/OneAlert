@@ -34,7 +34,7 @@ it('pages all bounded path matches and resets page on search and focus without a
 it('targets paths or either scalar side without searching containers or confusing null with missing',()=>{
  render(<RetainedJsonPathComparison baselinePresent baseline={{label:'needle',nested:{secret:'needle'},empty:null,missing:false}} inspectedPresent inspected={{label:'other',nested:{secret:'safe'},empty:false}}/>);
  const search=screen.getByRole('searchbox'),target=screen.getByRole('combobox',{name:'Nested recorded JSON search target'});fireEvent.change(search,{target:{value:'needle'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();
- fireEvent.change(target,{target:{value:'baseline'}});expect(screen.getByText('/label')).toBeTruthy();expect(screen.getByText('/nested/secret')).toBeTruthy();expect(screen.queryByText('/nested')).toBeNull();expect(screen.queryByText('(root)')).toBeNull();
+ fireEvent.change(target,{target:{value:'baseline'}});expect(screen.getByText('/label')).toBeTruthy();expect(screen.getByText('/nested/secret')).toBeTruthy();expect(screen.queryByText('/nested', { selector: 'article > p' })).toBeNull();expect(screen.queryByText('(root)')).toBeNull();
  fireEvent.change(target,{target:{value:'inspected'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();expect((search as HTMLInputElement).value).toBe('needle');
  fireEvent.change(search,{target:{value:'Not recorded'}});expect(screen.getByText('/missing')).toBeTruthy();fireEvent.change(search,{target:{value:'null'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();
  fireEvent.change(target,{target:{value:'baseline'}});expect(screen.getByText('/empty')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((target as HTMLSelectElement).value).toBe('paths');expect((search as HTMLInputElement).value).toBe('');
@@ -51,7 +51,7 @@ it('focuses typed scalar differences without treating containers or missing as s
  render(<RetainedJsonPathComparison baselinePresent baseline={{same:null,number:0,typed:false,left:1,list:[1],empty:{}}} inspectedPresent inspected={{same:null,number:1,typed:'false',right:1,list:[1],empty:[]}}/>);
  const focus=screen.getByRole('combobox',{name:'Nested recorded JSON path focus'});
  expect(screen.getByRole('option',{name:'Different scalar values (2)'})).toBeTruthy();expect(screen.getByRole('option',{name:'Same scalar values (2)'})).toBeTruthy();
- fireEvent.change(focus,{target:{value:'scalarChanged'}});expect(screen.getByText('/number')).toBeTruthy();expect(screen.getByText('/typed')).toBeTruthy();expect(screen.queryByText('/left')).toBeNull();expect(screen.queryByText('/empty')).toBeNull();expect(screen.queryByText('(root)')).toBeNull();
+ fireEvent.change(focus,{target:{value:'scalarChanged'}});expect(screen.getByText('/number')).toBeTruthy();expect(screen.getByText('/typed')).toBeTruthy();expect(screen.queryByText('/left')).toBeNull();expect(screen.queryByText('/empty', { selector: 'article > p' })).toBeNull();expect(screen.queryByText('(root)')).toBeNull();
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'same'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();expect(screen.getByRole('option',{name:'Different scalar values (2)'})).toBeTruthy();
  fireEvent.change(focus,{target:{value:'scalarSame'}});expect(screen.getByText('/same')).toBeTruthy();expect(screen.getByText('Baseline: null. Inspected: null.')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((focus as HTMLSelectElement).value).toBe('all');
 });
@@ -78,7 +78,7 @@ it('passes CSV the same all-page matches and explicit format without changing JS
 
 it('reviews an exact escaped container branch without similarly named siblings and exports branch scope',()=>{
  const save=vi.fn();const left={'a/b':{child:null},'a/b-other':{child:1},other:{child:2}};render(<RetainedJsonPathComparison baselinePresent baseline={left} inspectedPresent inspected={left} onExport={save}/>);
- fireEvent.click(screen.getByRole('button',{name:'Review nested branch /a~1b'}));expect(screen.getByText('/a~1b/child')).toBeTruthy();expect(screen.queryByText('/a~1b-other')).toBeNull();expect(screen.getByRole('option',{name:'All preview paths (2)'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Review nested branch /a~1b'}));expect(screen.getByText('/a~1b/child')).toBeTruthy();expect(screen.queryByText('/a~1b-other', { selector: 'article > p' })).toBeNull();expect(screen.getByRole('option',{name:'All preview paths (2)'})).toBeTruthy();
  fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),{target:{value:'scalarSame'}});fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][0].branch).toBe('/a~1b');expect(save.mock.calls[0][0].paths.map((p:{pointer:string})=>p.pointer)).toEqual(['/a~1b/child']);
  fireEvent.click(screen.getByRole('button',{name:'Review all nested branches'}));expect(screen.getByRole('option',{name:'Same scalar values (3)'})).toBeTruthy();expect((screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}) as HTMLSelectElement).value).toBe('scalarSame');
 });
@@ -87,4 +87,16 @@ it('keeps search and focus on branch navigation, resets pages and clears branch 
  const value={list:Array.from({length:45},(_,i)=>i)};render(<RetainedJsonPathComparison baselinePresent baseline={value} inspectedPresent inspected={value}/>);
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'list'}});fireEvent.click(screen.getByRole('button',{name:'Review nested branch /list'}));expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('list');expect(screen.getByText('Path page 1 of 3. Showing matching paths 1 through 20 of 46.')).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));fireEvent.click(screen.getByRole('button',{name:'Review all nested branches'}));expect(screen.getByText('Path page 1 of 3. Showing matching paths 1 through 20 of 46.')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Review nested branch /list'}));fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect(screen.queryByRole('region',{name:'Nested path branch scope'})).toBeNull();expect(screen.getByText('47 matching paths of 47 displayed paths.')).toBeTruthy();
+});
+
+
+it('navigates every previewed container despite scalar focus and search, with exact escaped parent steps',()=>{
+ const value={'a/b':{'~':{leaf:null}},sibling:{leaf:1}};render(<RetainedJsonPathComparison baselinePresent baseline={value} inspectedPresent inspected={value}/>);
+ const focus=screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),branch=screen.getByRole('combobox',{name:'Nested recorded JSON branch'});fireEvent.change(focus,{target:{value:'scalarSame'}});fireEvent.change(screen.getByRole('searchbox'),{target:{value:'leaf'}});
+ expect(screen.queryByRole('button',{name:'Review nested branch /a~1b'})).toBeNull();expect(screen.getByRole('option',{name:'/a~1b/~0'})).toBeTruthy();fireEvent.change(branch,{target:{value:'/a~1b/~0'}});expect(screen.getByText('/a~1b/~0/leaf')).toBeTruthy();expect(screen.queryByText('/sibling/leaf')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Review parent branch'}));expect((branch as HTMLSelectElement).value).toBe('/a~1b');fireEvent.click(screen.getByRole('button',{name:'Review parent branch'}));expect((branch as HTMLSelectElement).value).toBe('');expect((focus as HTMLSelectElement).value).toBe('scalarSame');expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('leaf');expect(screen.getByText('/sibling/leaf')).toBeTruthy();
+});
+
+it('resets only the nested page when selecting an array branch with existing search',()=>{
+ const value={array:Array.from({length:45},(_,i)=>i),other:{child:0}};render(<RetainedJsonPathComparison baselinePresent baseline={value} inspectedPresent inspected={value}/>);fireEvent.change(screen.getByRole('searchbox'),{target:{value:'array'}});fireEvent.click(screen.getByRole('button',{name:'Last nested path page'}));fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON branch'}),{target:{value:'/array'}});expect(screen.getByText('Path page 1 of 3. Showing matching paths 1 through 20 of 46.')).toBeTruthy();expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('array');
 });
