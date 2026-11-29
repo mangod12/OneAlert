@@ -39,3 +39,9 @@ it('targets paths or either scalar side without searching containers or confusin
  fireEvent.change(search,{target:{value:'Not recorded'}});expect(screen.getByText('/missing')).toBeTruthy();fireEvent.change(search,{target:{value:'null'}});expect(screen.getByText('No displayed paths match this path search and focus.')).toBeTruthy();
  fireEvent.change(target,{target:{value:'baseline'}});expect(screen.getByText('/empty')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((target as HTMLSelectElement).value).toBe('paths');expect((search as HTMLInputElement).value).toBe('');
 });
+
+it('keeps scope and truncation visible while grouping detailed guidance behind a disclosure',()=>{
+ render(<RetainedJsonPathComparison baselinePresent baseline={Object.fromEntries(Array.from({length:250},(_,i)=>[String(i),i]))} inspectedPresent inspected={{}}/>);
+ expect(screen.getByText('Saved JSON only. Missing is not null. Search and focus cover a bounded preview; original field downloads stay complete.')).toBeTruthy();
+ const summary=screen.getByText('Path notation, search and preview limits');expect(summary.closest('details')?.open).toBe(false);expect(screen.getByText(/Path preview limited to 200 paths and 8 levels/).closest('details')).toBeNull();expect(screen.getByRole('searchbox')).toBeTruthy();expect(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'})).toBeTruthy();
+});
