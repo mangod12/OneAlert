@@ -1,4 +1,4 @@
-import { huntNestedPathReviewJson } from './huntEvidence';
+import { huntNestedPathReviewCsv, huntNestedPathReviewJson } from './huntEvidence';
 import { retainedJsonPaths } from './retainedJsonPaths';
 import { huntComparisonInspectionCsv, huntComparisonInspectionJson, huntProfileRowInspectionCsv, huntProfileRowInspectionJson, huntProfileReviewRowsCsv, huntProfileReviewRowsJson, huntProfileReviewCsv, huntProfileReviewJson, huntProfileValueCsv, huntProfileValueJson, huntComparedFieldCsv, huntComparedFieldJson } from './huntEvidence';
 import { describe, expect, it } from 'vitest';
@@ -268,4 +268,11 @@ it('packages matching nested preview paths with exact field and row provenance b
  const result={row_count:99,query:{sql:'SELECT saved',description:'Recorded'},rows:[{nested:{'a/b':null,hidden:'private'},unrelated:'never'},{nested:{'a/b':false},unrelated:'never'}]};const preview=retainedJsonPaths(true,result.rows[0].nested,true,result.rows[1].nested);
  const data=JSON.parse(huntNestedPathReviewJson(result,0,1,2,'nested',{search:'a~1b',target:'paths',focus:'both',paths:preview.paths.filter(item=>item.pointer==='/a~1b'),previewTotal:preview.paths.length,truncated:false},'2026-11-29T00:00:00Z'));
  expect(data).toMatchObject({format:'onealert.retained-hunt-nested-path-review',field:'nested',query_position:1,baseline_retained_position:1,inspected_retained_position:2,retained_total:2,matching_path_count:1,inspection:{search:'a~1b',search_target:'paths',focus:'both'}});expect(data.query_context.query.sql).toBe('SELECT saved');expect(data.paths[0].baseline.scalar).toBeNull();expect(data.paths[0].inspected.scalar).toBe(false);expect(JSON.stringify(data)).not.toContain('private');expect(JSON.stringify(data)).not.toContain('never');expect(data.query_context.rows).toBeUndefined();
+});
+
+
+it('exports typed nested path CSV with formula protection, container privacy and an explicit empty summary',()=>{
+ const result={row_count:99,rows:[{'=field':{x:null,secret:{hidden:'private'},'=key':false}},{'=field':{x:false}}]};const preview=retainedJsonPaths(true,result.rows[0]['=field'],true,result.rows[1]['=field']);const review={search:' \t=SUM(1)',target:'paths',focus:'all',paths:preview.paths.filter(item=>item.pointer!=='/secret/hidden'),previewTotal:preview.paths.length,truncated:true};
+ const csv=huntNestedPathReviewCsv(result,0,1,2,'=field',review);expect(csv.startsWith('\ufeff')).toBe(true);expect(csv).toContain('"\'=field"');expect(csv).toContain('"\' \t=SUM(1)"');expect(csv).toContain('"null","null","","true","boolean","false"');expect(csv).not.toContain('private');expect(csv).not.toContain('hidden');expect(csv).toContain('"baseline_container_size"');expect(csv.split('\r\n').length).toBe(review.paths.length+2);
+ const empty=huntNestedPathReviewCsv(result,0,1,2,'=field',{...review,paths:[]});expect(empty.split('\r\n').length).toBe(3);expect(empty).toContain('"0","true","false",""');expect(empty).toContain('path_present=false');
 });
