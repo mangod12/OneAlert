@@ -1,7 +1,7 @@
-import { cleanup,fireEvent,render,screen,within } from '@testing-library/react';
+import { cleanup,fireEvent,render,screen,within,waitFor } from '@testing-library/react';
 import { afterEach,expect,it,vi } from 'vitest';
 import { RetainedJsonPathComparison } from './RetainedJsonPathComparison';
-afterEach(cleanup);
+afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 it('searches path names without hiding null versus missing or changing full evidence',()=>{
  render(<RetainedJsonPathComparison baselinePresent baseline={{'a/b':null,list:[false]}} inspectedPresent inspected={{list:[0]}}/>);
  expect(screen.getByText((_,element)=>element?.tagName==='P' && element.className.includes('font-mono') && element.textContent==='/a~1b')).toBeTruthy();expect(screen.getByText('Baseline: null. Inspected: missing.')).toBeTruthy();
@@ -237,4 +237,17 @@ it('recovers empty combined filters without losing branch or path order',()=>{
 
 it('does not silently leave an unavailable branch when clearing match filters',()=>{
  const {rerender}=render(<RetainedJsonPathComparison baselinePresent baseline={{branch:{x:1}}} inspectedPresent inspected={{}}/>);fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON branch'}),{target:{value:'/branch'}});fireEvent.change(screen.getByRole('searchbox'),{target:{value:'absent'}});rerender(<RetainedJsonPathComparison baselinePresent baseline={{other:1}} inspectedPresent inspected={{}}/>);fireEvent.click(screen.getByRole('button',{name:'Clear nested match filters'}));expect((screen.getByRole('combobox',{name:'Nested recorded JSON branch'}) as HTMLSelectElement).value).toBe('/branch');expect(screen.getByRole('region',{name:'Nested path no-match recovery'})).toBeTruthy();expect((screen.getByRole('button',{name:'Clear nested match filters'}) as HTMLButtonElement).disabled).toBe(true);fireEvent.click(screen.getByRole('button',{name:'Review all nested branches'}));expect(screen.queryByRole('region',{name:'Nested path no-match recovery'})).toBeNull();
+});
+
+
+it('copies only exact escaped relative pointers and reports successful copies',async()=>{
+ const copy=vi.fn().mockResolvedValue(undefined);vi.stubGlobal('navigator',{clipboard:{writeText:copy}});render(<RetainedJsonPathComparison baselinePresent baseline={{'a/b':{'~':123}}} inspectedPresent={false} inspected={undefined}/>);fireEvent.click(screen.getByRole('button',{name:'Copy JSON Pointer /a~1b/~0'}));await waitFor(()=>expect(screen.getByRole('status').textContent).toContain('JSON Pointer copied.'));expect(copy).toHaveBeenCalledExactlyOnceWith('/a~1b/~0');expect(screen.getByRole('status').textContent).not.toContain('123');
+});
+
+it('copies the root as an empty JSON Pointer rather than a display label',async()=>{
+ const copy=vi.fn().mockResolvedValue(undefined);vi.stubGlobal('navigator',{clipboard:{writeText:copy}});render(<RetainedJsonPathComparison baselinePresent baseline={{secret:'hidden'}} inspectedPresent={false} inspected={undefined}/>);fireEvent.click(screen.getByRole('button',{name:'Copy JSON Pointer (root)'}));await waitFor(()=>expect(screen.getByRole('status').textContent).toContain('Root pointer copied as an empty string'));expect(copy).toHaveBeenCalledExactlyOnceWith('');
+});
+
+it('reports clipboard denial without a success claim or fallback disclosure',async()=>{
+ const copy=vi.fn().mockRejectedValue(new Error('denied'));vi.stubGlobal('navigator',{clipboard:{writeText:copy}});render(<RetainedJsonPathComparison baselinePresent baseline={{x:0}} inspectedPresent={false} inspected={undefined}/>);fireEvent.click(screen.getByRole('button',{name:'Copy JSON Pointer /x'}));await waitFor(()=>expect(screen.getByRole('status').textContent).toContain('Could not copy JSON Pointer.'));expect(copy).toHaveBeenCalledExactlyOnceWith('/x');
 });
