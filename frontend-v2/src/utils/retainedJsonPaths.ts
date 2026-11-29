@@ -35,6 +35,7 @@ export interface RetainedJsonPathReview {
   order?: string;
   type?: string;
   typeSide?: string;
+  transition?: string;
   search: string;
   target: string;
   focus: string;
@@ -47,7 +48,7 @@ export interface RetainedJsonPathReview {
 export function retainedJsonPathReview(review: RetainedJsonPathReview) {
   const side = (present: boolean, value: unknown, recordedType: string) => ({ present, type: recordedType,
     ...(present && container(value) ? { container_size: Object.keys(value).length } : present ? { scalar: value } : {}) });
-  return { inspection: { search: review.search, search_target: review.target, focus: review.focus, branch: review.branch ?? '', order: review.order ?? 'retained', type: review.type ?? 'all', type_side: review.typeSide ?? 'either' },
+  return { inspection: { search: review.search, search_target: review.target, focus: review.focus, branch: review.branch ?? '', order: review.order ?? 'retained', type: review.type ?? 'all', type_side: review.typeSide ?? 'either', type_transition: review.transition ?? 'all' },
     preview_path_count: review.previewTotal, matching_path_count: review.paths.length, preview_truncated: review.truncated,
     paths: review.paths.map(item => ({ pointer: item.pointer, baseline: side(item.baselinePresent, item.baseline, item.baselineType), inspected: side(item.inspectedPresent, item.inspected, item.inspectedType) })) };
 }
