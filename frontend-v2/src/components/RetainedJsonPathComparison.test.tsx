@@ -366,3 +366,13 @@ it('separates larger and smaller same-kind containers and follows comparison rol
 it('keeps directional size focus bounded to displayed paths and combines literal search',()=>{
  render(<RetainedJsonPathComparison baselinePresent baseline={{arr:[1,2]}} inspectedPresent inspected={{arr:[1]}}/>);fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}),{target:{value:'containerSmaller'}});fireEvent.change(screen.getByRole('searchbox'),{target:{value:'/arr'}});expect(screen.getByText('1 matching paths of 4 displayed paths.')).toBeTruthy();fireEvent.change(screen.getByRole('searchbox'),{target:{value:'absent'}});expect(screen.getByText('0 matching paths of 4 displayed paths.')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((screen.getByRole('combobox',{name:'Nested recorded JSON path focus'}) as HTMLSelectElement).value).toBe('all');
 });
+
+it('orders same-kind containers by absolute saved size change without ranking other paths',()=>{
+ const save=vi.fn();render(<RetainedJsonPathComparison baselinePresent baseline={{a:[1],b:{x:1,y:2,z:3},c:[],s:1,m:[]}} inspectedPresent inspected={{a:[1,2],b:{x:1},c:[],s:2,m:{}}} onExport={save}/>);
+ fireEvent.change(screen.getByRole('combobox',{name:'Nested recorded JSON path order'}),{target:{value:'containerSize'}});
+ const names=Array.from(document.querySelectorAll('article')).map(e=>e.querySelector('p')?.textContent);
+ expect(names.slice(0,4)).toEqual(['/b','/a','(root)','/c']);
+ expect(screen.getByText(/largest same-kind container size change first/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][0].order).toBe('containerSize');
+ fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((screen.getByRole('combobox',{name:'Nested recorded JSON path order'}) as HTMLSelectElement).value).toBe('retained');
+});
