@@ -27,5 +27,15 @@ describe('retained JSON paths',()=>{
 it('exports only selected paths with typed presence and no container child blobs',()=>{
  const result=retainedJsonPaths(true,{'a/b':null,secret:{hidden:'private'},array:[false]},true,{});
  const review=retainedJsonPathReview({search:'',target:'paths',focus:'all',paths:result.paths.filter(item=>['','/a~1b','/array'].includes(item.pointer)),previewTotal:result.paths.length,truncated:true});
- expect(review.matching_path_count).toBe(3);expect(review.preview_truncated).toBe(true);expect(review.paths[0]).toEqual({pointer:'',baseline:{present:true,type:'object',container_size:3},inspected:{present:true,type:'object',container_size:0}});expect(review.paths[1]).toEqual({pointer:'/a~1b',baseline:{present:true,type:'null',scalar:null},inspected:{present:false,type:'missing'}});expect(JSON.stringify(review)).not.toContain('private');expect(JSON.stringify(review)).not.toContain('hidden');
+ expect(review.matching_path_count).toBe(3);expect(review.preview_truncated).toBe(true);expect(review.paths[0]).toEqual({pointer:'',baseline:{present:true,type:'object',container_size:3},inspected:{present:true,type:'object',container_size:0},container_size_change:{kind:'object',baseline_size:3,inspected_size:0,difference:-3}});expect(review.paths[1]).toEqual({pointer:'/a~1b',baseline:{present:true,type:'null',scalar:null},inspected:{present:false,type:'missing'}});expect(JSON.stringify(review)).not.toContain('private');expect(JSON.stringify(review)).not.toContain('hidden');
+});
+
+it('exports full saved same-kind container size change without hidden children and omits it otherwise',()=>{
+ const result=retainedJsonPaths(true,{a:[1,2],b:{x:1},c:[],s:1},true,{a:[1],b:[],c:[],s:2});
+ const review=retainedJsonPathReview({search:'',target:'paths',focus:'all',paths:result.paths.filter(item=>['/a','/b','/s'].includes(item.pointer)),previewTotal:result.paths.length,truncated:false});
+ const byPointer=Object.fromEntries(review.paths.map(item=>[item.pointer,item]));
+ expect(byPointer['/a'].container_size_change).toEqual({kind:'array',baseline_size:2,inspected_size:1,difference:-1});
+ expect('container_size_change' in byPointer['/b']).toBe(false);
+ expect('container_size_change' in byPointer['/s']).toBe(false);
+ expect(JSON.stringify(review)).not.toContain('"x"');
 });
