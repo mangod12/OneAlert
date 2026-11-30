@@ -376,3 +376,10 @@ it('orders same-kind containers by absolute saved size change without ranking ot
  fireEvent.click(screen.getByRole('button',{name:'Download nested path review JSON'}));expect(save.mock.calls[0][0].order).toBe('containerSize');
  fireEvent.click(screen.getByRole('button',{name:'Reset nested path review'}));expect((screen.getByRole('combobox',{name:'Nested recorded JSON path order'}) as HTMLSelectElement).value).toBe('retained');
 });
+
+it('orders same-kind containers by signed saved size change from the current inspected side',()=>{
+ render(<RetainedJsonPathComparison baselinePresent baseline={{a:[1],b:{x:1,y:2,z:3},c:[1,2],s:1}} inspectedPresent inspected={{a:[1,2,3],b:{x:1},c:[1,2,3],s:2}}/>);
+ const sel=()=>screen.getByRole('combobox',{name:'Nested recorded JSON path order'});const names=()=>Array.from(document.querySelectorAll('article')).map(e=>e.querySelector('p')?.textContent);
+ fireEvent.change(sel(),{target:{value:'containerGrowth'}});expect(names().slice(0,3)).toEqual(['/a','/c','(root)']);expect(screen.getByText(/largest inspected container increase first/)).toBeTruthy();
+ fireEvent.change(sel(),{target:{value:'containerShrink'}});expect(names().slice(0,2)).toEqual(['/b','(root)']);expect(screen.getByText(/largest inspected container decrease first/)).toBeTruthy();
+});
