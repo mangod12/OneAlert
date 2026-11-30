@@ -302,3 +302,11 @@ it('records explicit nested type side in JSON and CSV with an either-side legacy
 it('records nested type transition scope in both export formats with an all-transition legacy default',()=>{
  const result={rows:[{nested:{x:null}},{nested:{x:false}}]},preview=retainedJsonPaths(true,result.rows[0].nested,true,result.rows[1].nested),review={search:'',target:'paths',focus:'all',transition:'changed',paths:preview.paths.slice(1),previewTotal:2,truncated:false};expect(JSON.parse(huntNestedPathReviewJson(result,0,1,2,'nested',review,'fixed')).inspection.type_transition).toBe('changed');expect(huntNestedPathReviewCsv(result,0,1,2,'nested',review)).toContain('"either","changed","2"');expect(JSON.parse(huntNestedPathReviewJson(result,0,1,2,'nested',{...review,transition:undefined},'fixed')).inspection.type_transition).toBe('all');
 });
+
+it('adds same-kind container size difference to nested path review CSV and leaves other rows blank',()=>{
+ const result={rows:[{nested:{a:[1,2],b:{x:1},s:1}},{nested:{a:[1],b:[],s:2}}]};const preview=retainedJsonPaths(true,result.rows[0].nested,true,result.rows[1].nested);
+ const csv=huntNestedPathReviewCsv(result as never,0,1,2,'nested',{search:'',target:'paths',focus:'all',paths:preview.paths.filter(item=>['/a','/b','/s'].includes(item.pointer)),previewTotal:preview.paths.length,truncated:false});
+ const cells=(line:string)=>line.slice(1,-1).split('","');const lines=csv.replace('\ufeff','').split('\r\n');const header=cells(lines[0]);const rows=lines.slice(1,4).map(cells);
+ const kind=header.indexOf('container_size_kind'),diff=header.indexOf('container_size_difference');
+ expect(kind).toBeGreaterThan(0);expect(rows.map(row=>[row[kind],row[diff]])).toEqual([['array','-1'],['',''],['','']]);
+});
