@@ -189,6 +189,20 @@ class TestAuthenticationAPI:
         )
 
         assert response.status_code == 422
+
+    def test_integrations_reject_internal_webhook_destinations(self, client, test_user_data):
+        """User webhooks cannot target loopback, private or metadata addresses (SSRF)."""
+        client.post("/api/v1/auth/register", json=test_user_data)
+        login_response = client.post("/api/v1/auth/login", data={
+            "username": test_user_data["email"],
+            "password": test_user_data["password"],
+        })
+        headers = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
+        for field in ("webhook_url", "slack_webhook_url"):
+            for url in ("https://169.254.169.254/latest/meta-data/", "https://localhost:8000/admin",
+                        "https://10.1.2.3/x", "https://user:pw@example.com/x"):
+                response = client.patch("/api/v1/auth/me/integrations", json={field: url}, headers=headers)
+                assert response.status_code == 422, (field, url, response.text)
     
     def test_register_duplicate_email(self, client, test_user_data):
         """Test registration with duplicate email."""

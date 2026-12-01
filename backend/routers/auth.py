@@ -36,6 +36,7 @@ from backend.models.user import (
 )
 from backend.services.auth_service import create_access_token, get_password_hash, verify_password, verify_token
 from backend.services.github_auth_service import github_auth_service
+from backend.services.outbound_url import validate_public_https_url
 
 logger = logging.getLogger(__name__)
 
@@ -458,8 +459,8 @@ class WebhookIntegrationsUpdate(BaseModel):
     @field_validator("slack_webhook_url", "webhook_url")
     @classmethod
     def require_https(cls, value: HttpUrl | None) -> HttpUrl | None:
-        if value is not None and value.scheme != "https":
-            raise ValueError("Webhook URLs must use HTTPS")
+        if value is not None:
+            validate_public_https_url(str(value))
         return value
 
 
