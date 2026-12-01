@@ -13,7 +13,7 @@ schemas for asset-related API operations (create, update, list, etc).
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel  # Ensure compatibility with Pydantic v2
+from pydantic import BaseModel, Field  # Ensure compatibility with Pydantic v2
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -131,17 +131,24 @@ class AssetBase(BaseModel):
 class AssetCreate(AssetBase):
     """Schema for asset creation."""
 
+    name: str = Field(..., min_length=1, max_length=200)
+    vendor: str | None = Field(None, max_length=200)
+    product: str | None = Field(None, max_length=200)
+    version: str | None = Field(None, max_length=100)
+    description: str | None = Field(None, max_length=4000)
+    criticality: str | None = Field("medium", pattern="^(low|medium|high|critical)$")
+
     model_config = {"from_attributes": True}
 
 
 class AssetUpdate(BaseModel):
     """Schema for asset updates."""
-    name: str | None = None
+    name: str | None = Field(None, min_length=1, max_length=200)
     asset_type: AssetType | None = None
-    vendor: str | None = None
-    product: str | None = None
-    version: str | None = None
-    description: str | None = None
+    vendor: str | None = Field(None, max_length=200)
+    product: str | None = Field(None, max_length=200)
+    version: str | None = Field(None, max_length=100)
+    description: str | None = Field(None, max_length=4000)
     cpe_string: str | None = None
     # OT fields
     is_ot_asset: bool | None = None
@@ -153,7 +160,7 @@ class AssetUpdate(BaseModel):
     model_number: str | None = None
     manufacturer_date: datetime | None = None
     last_known_ip: str | None = None
-    criticality: str | None = None
+    criticality: str | None = Field(None, pattern="^(low|medium|high|critical)$")
     discovery_method: str | None = None
 
     # model_number legitimately lives under the model_ prefix here

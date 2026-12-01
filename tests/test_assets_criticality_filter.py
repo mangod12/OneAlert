@@ -106,3 +106,31 @@ class TestAssetCriticalityFilter:
         res = client.get("/api/v1/assets/", params={"criticality": "bogus"}, headers=headers)
         assert res.status_code == 200, res.text
         assert res.json()["total"] == 0
+
+
+class TestAssetWriteBounds:
+    @pytest.mark.parametrize("override", [
+        {"name": ""},
+        {"name": "x" * 201},
+        {"criticality": "urgent"},
+        {"description": "x" * 4001},
+        {"vendor": "x" * 201},
+    ])
+    def test_invalid_create_is_rejected(self, client, override):
+        headers = _register_and_login(client, "asset-bounds@example.com")
+        body = {"name": "gw", "asset_type": "hardware", **override}
+        res = client.post("/api/v1/assets/", json=body, headers=headers)
+        assert res.status_code == 422, res.text
+
+    def test_invalid_update_is_rejected_and_valid_saves(self, client):
+        headers = _register_and_login(client, "asset-bounds-update@example.com")
+        created = client.post("/api/v1/assets/", json={"name": "gw", "asset_type": "hardware"}, headers=headers)
+        assert created.status_code == 201, created.text
+        asset_id = created.json()["id"]
+        assert created.json()["criticality"] == "medium"
+        for bad in ({"name": ""}, {"criticality": "urgent"}, {"name": "x" * 201}):
+            res = client.put(f"/api/v1/assets/{asset_id}", json=bad, headers=headers)
+            assert res.status_code == 422, (bad, res.text)
+        ok = client.put(f"/api/v1/assets/{asset_id}", json={"criticality": "critical"}, headers=headers)
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["criticality"] == "critical"
