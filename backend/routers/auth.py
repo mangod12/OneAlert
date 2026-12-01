@@ -37,6 +37,7 @@ from backend.models.user import (
 from backend.services.auth_service import create_access_token, get_password_hash, verify_password, verify_token
 from backend.services.github_auth_service import github_auth_service
 from backend.services.outbound_url import validate_public_https_url
+from backend.services.totp_guard import verify_totp_once
 
 logger = logging.getLogger(__name__)
 
@@ -218,15 +219,13 @@ async def login_user(
 
     # Check MFA if enabled
     if user.mfa_enabled and user.mfa_secret:
-        import pyotp
         mfa_code = form_data.scopes[0] if form_data.scopes else None
         if not mfa_code:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="MFA code required",
             )
-        totp = pyotp.TOTP(user.mfa_secret)
-        if not totp.verify(mfa_code, valid_window=1):
+        if not verify_totp_once(user.id, user.mfa_secret, mfa_code, valid_window=1):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid MFA code",
@@ -528,11 +527,9 @@ async def verify_mfa(
     db: AsyncSession = Depends(get_async_db),
 ):
     """Verify a TOTP code; enables MFA on the first successful verification."""
-    import pyotp
     if not current_user.mfa_secret:
         return False
-    totp = pyotp.TOTP(current_user.mfa_secret)
-    if not totp.verify(body.code):
+    if not verify_totp_once(current_user.id, current_user.mfa_secret, body.code):
         return False
     if not current_user.mfa_enabled:
         current_user.mfa_enabled = True
@@ -548,14 +545,12 @@ async def disable_mfa(
     db: AsyncSession = Depends(get_async_db),
 ):
     """Disable MFA after confirming a current TOTP code. Clears the stored secret."""
-    import pyotp
     if not current_user.mfa_enabled or not current_user.mfa_secret:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="MFA is not enabled for this account",
         )
-    totp = pyotp.TOTP(current_user.mfa_secret)
-    if not totp.verify(body.code):
+    if not verify_totp_once(current_user.id, current_user.mfa_secret, body.code):
         return False
     current_user.mfa_enabled = False
     current_user.mfa_secret = None
