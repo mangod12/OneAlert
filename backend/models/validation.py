@@ -108,7 +108,9 @@ class ValidationRunCreate(BaseModel):
     description: str | None = Field(None, max_length=4000)
     mode: Literal["dry_run", "lab", "production"] = "dry_run"
     scope: dict | None = None
-    mitre_techniques: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(default_factory=list, max_length=200)
+    mitre_techniques: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=200
+    )
 
 
 class ControlResultResponse(BaseModel):
