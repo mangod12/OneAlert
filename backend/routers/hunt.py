@@ -36,7 +36,7 @@ class DetectionRuleCreate(BaseModel):
 
 class DetectionRuleUpdate(BaseModel):
     name: str | None = Field(None, max_length=200)
-    description: str | None = None
+    description: str | None = Field(None, max_length=4000)
     confidence: str | None = Field(None, pattern="^(low|medium|high)$")
     enabled: bool | None = None
 
