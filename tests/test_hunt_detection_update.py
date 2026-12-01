@@ -168,3 +168,31 @@ def test_create_rule_preserves_explicit_enabled_state_without_test_confirmation(
     assert saved['mitre_techniques'] == ['T1110']
     records = client.get('/api/v1/hunt/detections', headers=headers).json()
     assert records == [saved]
+
+
+class TestDetectionRuleCreateBounds:
+    @pytest.mark.parametrize("override", [
+        {"name": ""},
+        {"name": "x" * 201},
+        {"rule_type": "powershell"},
+        {"rule_content": ""},
+        {"rule_content": "x" * 100001},
+        {"description": "x" * 4001},
+        {"confidence": "critical"},
+        {"mitre_techniques": [{"id": "T1110"}]},
+        {"mitre_techniques": ["T1110"] * 201},
+    ])
+    def test_invalid_create_is_rejected(self, client, override):
+        headers = _register_and_login(client, "bounds@example.com")
+        body = {"name": "Rule", "rule_type": "sigma", "rule_content": "title: x", **override}
+        res = client.post("/api/v1/hunt/detections", json=body, headers=headers)
+        assert res.status_code == 422
+
+    def test_valid_create_still_saves(self, client):
+        headers = _register_and_login(client, "bounds-ok@example.com")
+        res = client.post("/api/v1/hunt/detections", json={
+            "name": "Rule", "rule_type": "yara", "rule_content": "rule x {}",
+            "confidence": "low", "mitre_techniques": ["T1110"],
+        }, headers=headers)
+        assert res.status_code == 200
+        assert res.json()["mitre_techniques"] == ["T1110"]
