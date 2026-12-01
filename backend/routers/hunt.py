@@ -25,12 +25,12 @@ class HuntRequest(BaseModel):
 
 
 class DetectionRuleCreate(BaseModel):
-    name: str
-    rule_type: str  # sigma, suricata, yara, sql
-    rule_content: str
-    description: str | None = None
-    mitre_techniques: list | None = None
-    confidence: str = "medium"
+    name: str = Field(..., min_length=1, max_length=200)
+    rule_type: str = Field(..., pattern="^(sigma|suricata|yara|sql)$")
+    rule_content: str = Field(..., min_length=1, max_length=100000)
+    description: str | None = Field(None, max_length=4000)
+    mitre_techniques: list[str] | None = Field(None, max_length=200)
+    confidence: str = Field("medium", pattern="^(low|medium|high)$")
     enabled: bool = True
 
 
