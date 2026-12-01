@@ -15,6 +15,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from backend.config import settings
 from backend.logging_config import setup_logging
+from backend.middleware.body_limit import BodyLimitMiddleware
 from backend.middleware.metrics import MetricsMiddleware, get_metrics_summary
 from backend.middleware.rate_limiter import RateLimitExceeded, limiter, rate_limit_exceeded_handler
 from backend.middleware.request_id import RequestIDMiddleware
@@ -125,6 +126,9 @@ app.add_middleware(
 )
 
 app.add_middleware(SlowAPIMiddleware)
+
+# Cap request bodies before any endpoint buffers them
+app.add_middleware(BodyLimitMiddleware)
 
 # Security headers on all responses
 app.add_middleware(SecurityHeadersMiddleware)
