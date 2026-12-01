@@ -9,7 +9,7 @@ import secrets
 from datetime import UTC, date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from sqlalchemy import String, cast, delete, func, or_, select, update
@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from backend.database.db import get_async_db
+from backend.middleware.rate_limiter import limiter
 from backend.models.alert import Alert
 from backend.models.case import (
     AgentRun,
@@ -2288,7 +2289,9 @@ async def remove_case_watcher(
 
 
 @router.post("/pipeline")
+@limiter.limit("6/minute")
 async def run_agent_pipeline(
+    request: Request,
     hours_back: int = Query(24, ge=1, le=168),
     current_user: User = Depends(get_active_user),
     db: AsyncSession = Depends(get_async_db),
@@ -2300,7 +2303,9 @@ async def run_agent_pipeline(
 
 
 @router.post("/auto-triage")
+@limiter.limit("6/minute")
 async def auto_triage(
+    request: Request,
     hours_back: int = Query(24, ge=1, le=168),
     current_user: User = Depends(get_active_user),
     db: AsyncSession = Depends(get_async_db),
