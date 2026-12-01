@@ -488,13 +488,12 @@ async def setup_mfa(current_user: User = Depends(get_current_user), db: AsyncSes
     """
     import pyotp
     if current_user.mfa_enabled and current_user.mfa_secret:
-        totp = pyotp.TOTP(current_user.mfa_secret)
-        return {
-            "mfa_enabled": True,
-            "provisioning_uri": totp.provisioning_uri(
-                name=current_user.email, issuer_name="OneAlert"
-            ),
-        }
+        # Never hand the live TOTP secret back to a session: a stolen session
+        # or API token would otherwise defeat MFA at sign-in and at disable.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="MFA is already enabled. Disable it with a current code before setting it up again.",
+        )
     secret = pyotp.random_base32()
     current_user.mfa_secret = secret
     db.add(current_user)
