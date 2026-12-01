@@ -73,16 +73,18 @@ async def test_setup_stores_secret_but_keeps_mfa_disabled():
 
 
 @pytest.mark.asyncio
-async def test_setup_returns_existing_uri_when_already_enabled():
+async def test_setup_refuses_to_reveal_secret_when_already_enabled():
     import pyotp
+    from fastapi import HTTPException
     from backend.routers.auth import setup_mfa
     secret = pyotp.random_base32()
     user = _mock_user(mfa_enabled=True, mfa_secret=secret)
-    result = await setup_mfa(current_user=user, db=_mock_db())
-    assert result["mfa_enabled"] is True
-    assert result["provisioning_uri"] == pyotp.TOTP(secret).provisioning_uri(
-        name="analyst@example.com", issuer_name="OneAlert"
-    )
+    db = _mock_db()
+    with pytest.raises(HTTPException) as exc:
+        await setup_mfa(current_user=user, db=db)
+    assert exc.value.status_code == 409
+    assert secret not in str(exc.value.detail)
+    assert user.mfa_secret == secret
 
 
 @pytest.mark.asyncio
