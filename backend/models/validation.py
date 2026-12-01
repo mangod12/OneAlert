@@ -1,9 +1,9 @@
 """Purple-team validation models — test runs, steps, and control results."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -104,11 +104,13 @@ class ValidationStepResponse(BaseModel):
 
 
 class ValidationRunCreate(BaseModel):
-    name: str
-    description: str | None = None
+    name: str = Field(..., min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=4000)
     mode: Literal["dry_run", "lab", "production"] = "dry_run"
     scope: dict | None = None
-    mitre_techniques: list[str] = []
+    mitre_techniques: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=200
+    )
 
 
 class ControlResultResponse(BaseModel):
