@@ -55,7 +55,7 @@ async def test_triage_endpoint_exposes_its_own_run_not_the_global_latest(tmp_pat
         async with sessions() as db:
             monkeypatch.setattr(TriageAgent, 'run', AsyncMock(return_value={
                 'status': 'partial', 'summary': 'One group failed', 'groups_failed': 1}))
-            response = await auto_triage(hours_back=72, current_user=SimpleNamespace(id=1), db=db)
+            response = await auto_triage.__wrapped__(request=None, hours_back=72, current_user=SimpleNamespace(id=1), db=db)
             row = await db.get(AgentRun, response['data']['run_id'])
             assert row.user_id == 1 and row.agent_type == 'triage' and row.status == 'partial'
             assert response['data']['groups_failed'] == 1

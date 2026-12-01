@@ -79,6 +79,6 @@ async def test_auto_triage_reports_only_its_own_run_not_global_case_count_delta(
                'groups_total': 3, 'groups_failed': 1, 'groups_nonincident': 0, 'summary': 'One group failed'}
     monkeypatch.setattr(TriageAgent, 'execute', AsyncMock(return_value=payload))
     db = AsyncMock()
-    result = await auto_triage(hours_back=72, current_user=SimpleNamespace(id=1), db=db)
+    result = await auto_triage.__wrapped__(request=None, hours_back=72, current_user=SimpleNamespace(id=1), db=db)
     assert result['data'] == payload
     db.execute.assert_not_awaited()

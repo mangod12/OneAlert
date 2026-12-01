@@ -2,12 +2,13 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database.db import get_async_db
+from backend.middleware.rate_limiter import limiter
 from backend.models.detection_rule import DetectionRule, DetectionRuleResponse, HuntSession, HuntSessionResponse
 from backend.models.user import User
 from backend.routers.auth import get_active_user
@@ -42,7 +43,9 @@ class DetectionRuleUpdate(BaseModel):
 
 
 @router.post("/")
+@limiter.limit("10/minute")
 async def start_hunt(
+    request: Request,
     req: HuntRequest,
     current_user: User = Depends(get_active_user),
     db: AsyncSession = Depends(get_async_db),
