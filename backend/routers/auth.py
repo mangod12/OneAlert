@@ -181,6 +181,10 @@ async def register_user(
     return db_user
 
 
+# Valid hash of a random value; only used to equalize login timing for unknown emails.
+_TIMING_DUMMY_HASH = get_password_hash(secrets.token_urlsafe(24))
+
+
 @router.post("/login", response_model=Token)
 @limiter.limit("5/minute")
 async def login_user(
@@ -195,6 +199,10 @@ async def login_user(
     user = result.scalar_one_or_none()
 
     # Verify user and password
+    if user is None:
+        # Spend the same hashing time as a real check so response timing does
+        # not reveal which emails have accounts.
+        verify_password(form_data.password, _TIMING_DUMMY_HASH)
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
