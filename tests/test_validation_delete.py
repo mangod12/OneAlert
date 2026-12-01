@@ -315,3 +315,24 @@ def test_validation_csv_protects_recorded_run_step_and_control_text(client, auth
     detail = client.get(f'/api/v1/validation/runs/{run_id}', headers=auth_headers).json()['data']
     assert detail['name'] == value
     assert detail['steps'][0]['test_name'] == value
+
+
+class TestCreateValidationRunBounds:
+    @pytest.mark.parametrize("override", [
+        {"name": ""},
+        {"name": "x" * 201},
+        {"description": "x" * 4001},
+        {"mitre_techniques": [""]},
+        {"mitre_techniques": ["T" * 65]},
+        {"mitre_techniques": ["T1110"] * 201},
+    ])
+    def test_invalid_create_is_rejected(self, client, auth_headers, override):
+        body = {"name": "Run", "mode": "dry_run", "mitre_techniques": ["T1110"], **override}
+        response = client.post("/api/v1/validation/runs", json=body, headers=auth_headers)
+        assert response.status_code == 422, response.text
+
+    def test_valid_create_without_techniques_still_saves(self, client, auth_headers):
+        response = client.post(
+            "/api/v1/validation/runs", json={"name": "Run"}, headers=auth_headers,
+        )
+        assert response.status_code == 201, response.text
