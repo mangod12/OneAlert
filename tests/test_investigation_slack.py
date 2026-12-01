@@ -16,6 +16,12 @@ from backend.services import investigation_notify
 from backend.services.investigation_notify import notify_investigation_event
 
 
+@pytest.fixture(autouse=True)
+def public_webhook_destinations(monkeypatch):
+    """Destination safety has its own tests; these tests must not depend on DNS."""
+    monkeypatch.setattr(investigation_notify, "public_destination_or_none", AsyncMock(side_effect=lambda url: url or None))
+
+
 def make_user(**overrides) -> Mock:
     user = Mock(spec=User)
     user.email = "analyst@example.com"

@@ -33,6 +33,7 @@ from backend.services.notification_prefs import (
 from backend.services.notification_prefs import (
     should_email_user as _should_email_user,
 )
+from backend.services.outbound_url import public_destination_or_none
 from backend.services.sla import sla_due_date
 from backend.services.slack_webhook import SlackNotificationService, WebhookNotificationService
 from backend.services.vendor_scraper import vendor_scraper
@@ -184,8 +185,8 @@ cve_enrichment_service = CVEEnrichmentService()
 
 async def _notify_all_services(message: str, user: User = None, **kwargs):
     # Prefer user-specific webhooks if set
-    user_slack = getattr(user, 'slack_webhook_url', None)
-    user_webhook = getattr(user, 'webhook_url', None)
+    user_slack = await public_destination_or_none(getattr(user, 'slack_webhook_url', None))
+    user_webhook = await public_destination_or_none(getattr(user, 'webhook_url', None))
     slack_url = user_slack or _default_slack_webhook
     webhook_url = user_webhook or _default_generic_webhook
     slack_service = SlackNotificationService(slack_url) if slack_url else None
