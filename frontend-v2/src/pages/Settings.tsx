@@ -277,7 +277,7 @@ export function Settings() {
                   className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-100 placeholder-surface-500"
                 />
               </div>
-              {pwMessage && <p className={`text-xs ${pwMessage.error ? 'text-danger' : 'text-success'}`}>{pwMessage.text}</p>}
+              {pwMessage && <p role={pwMessage.error ? 'alert' : 'status'} className={`text-xs ${pwMessage.error ? 'text-danger' : 'text-success'}`}>{pwMessage.text}</p>}
               <button
                 type="submit"
                 disabled={pwSaving || !pwCurrent || !pwNew || !pwConfirm}

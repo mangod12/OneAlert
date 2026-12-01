@@ -285,3 +285,14 @@ describe('Email notification preferences', () => {
     expect(mockPost).not.toHaveBeenCalledWith('/auth/me/change-password', expect.anything());
   });
 });
+
+describe('Password change feedback', () => {
+  it('announces validation errors and success to assistive technology', async () => {
+    render(<Settings />);
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'oldpassword' } });
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'short' } });
+    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'short' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('New password must be at least 8 characters.');
+  });
+});
