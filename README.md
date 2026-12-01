@@ -40,6 +40,11 @@
 ## See It In Action
 
 <p align="center">
+  <img src="docs/demo-walkthrough.gif" alt="About one minute walkthrough: dashboard, alerts, events, hunt lab, investigation case, MITRE ATT&amp;CK map, assets" width="100%">
+  <br><em>About one minute, slideshow of the live demo: dashboard, alerts, events, hunt lab, case investigation, cases, MITRE ATT&amp;CK and assets</em>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="100%">
   <br><em>Security posture dashboard with KPIs, response metrics, severity breakdown, and risk heatmap</em>
 </p>
