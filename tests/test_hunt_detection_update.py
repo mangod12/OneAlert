@@ -196,3 +196,14 @@ class TestDetectionRuleCreateBounds:
         }, headers=headers)
         assert res.status_code == 200
         assert res.json()["mitre_techniques"] == ["T1110"]
+
+
+class TestDetectionRuleUpdateDescriptionBound:
+    def test_oversized_description_rejected_and_limit_accepted(self, client):
+        headers = _register_and_login(client, "desc-bound@example.com")
+        rule_id = _create_rule(client, headers)
+        too_long = client.patch(f"/api/v1/hunt/detections/{rule_id}", json={"description": "x" * 4001}, headers=headers)
+        assert too_long.status_code == 422
+        ok = client.patch(f"/api/v1/hunt/detections/{rule_id}", json={"description": "x" * 4000}, headers=headers)
+        assert ok.status_code == 200
+        assert len(ok.json()["description"]) == 4000
