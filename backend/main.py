@@ -66,6 +66,7 @@ async def lifespan(app: FastAPI):
     # Initialize database tables and seed demo data
     try:
         from backend.database.db import AsyncSessionLocal, Base, get_async_engine
+        from backend.database.ensure_columns import ensure_user_security_columns
         from backend.database.seed import seed_database
         from backend.services.compliance_seed import seed_compliance_data
 
@@ -76,6 +77,7 @@ async def lifespan(app: FastAPI):
         # create_all is kept for development convenience.
         async with async_engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            await conn.run_sync(ensure_user_security_columns)
 
         logger.info("Database tables initialized")
 

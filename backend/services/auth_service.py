@@ -57,6 +57,20 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     return encoded_jwt
 
 
+def verify_token_claims(token: str) -> tuple[str, int] | None:
+    """Verify a JWT and return (email, session_version). Tokens issued before
+    session versions existed count as version 0."""
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    except JWTError:
+        return None
+    email = payload.get("sub")
+    version = payload.get("sv", 0)
+    if not isinstance(email, str) or type(version) is not int:
+        return None
+    return email, version
+
+
 def verify_token(token: str) -> str | None:
     """Verify JWT token and return the email."""
     try:

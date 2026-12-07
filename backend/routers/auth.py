@@ -34,7 +34,7 @@ from backend.models.user import (
     UserCreate,
     UserResponse,
 )
-from backend.services.auth_service import create_access_token, get_password_hash, verify_password, verify_token
+from backend.services.auth_service import create_access_token, get_password_hash, verify_password, verify_token_claims
 from backend.services.github_auth_service import github_auth_service
 from backend.services.outbound_url import validate_public_https_url
 from backend.services.totp_guard import verify_totp_once
@@ -119,15 +119,20 @@ async def get_current_user(
         return user
 
     # Verify token and get email
-    email = verify_token(token)
-    if email is None:
+    claims = verify_token_claims(token)
+    if claims is None:
         raise credentials_exception
+    email, token_session_version = claims
 
     # Get user from database
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
 
     if user is None:
+        raise credentials_exception
+
+    # A password change bumps session_version, which ends every older session.
+    if token_session_version != (user.session_version or 0):
         raise credentials_exception
 
     if not user.is_active:
@@ -185,6 +190,27 @@ async def register_user(
 # Valid hash of a random value; only used to equalize login timing for unknown emails.
 _TIMING_DUMMY_HASH = get_password_hash(secrets.token_urlsafe(24))
 
+MAX_FAILED_LOGINS = 5
+LOCKOUT_MINUTES = 10
+
+
+def _is_locked(user: User, now: datetime) -> bool:
+    """True while the account is inside a failed-login lockout window."""
+    locked_until = user.locked_until
+    if locked_until is None:
+        return False
+    if locked_until.tzinfo is None:
+        locked_until = locked_until.replace(tzinfo=UTC)
+    return locked_until > now
+
+
+def _record_failed_login(user: User, now: datetime) -> None:
+    """Count a failed password or MFA attempt and lock the account after repeated failures."""
+    user.failed_login_count = (user.failed_login_count or 0) + 1
+    if user.failed_login_count >= MAX_FAILED_LOGINS:
+        user.locked_until = now + timedelta(minutes=LOCKOUT_MINUTES)
+        user.failed_login_count = 0
+
 
 @router.post("/login", response_model=Token)
 @limiter.limit("5/minute")
@@ -199,12 +225,24 @@ async def login_user(
     result = await db.execute(select(User).where(User.email == form_data.username))
     user = result.scalar_one_or_none()
 
+    # Locked accounts get the same answer as a wrong password, and no hash check.
+    now_utc = datetime.now(UTC)
+    if user is not None and _is_locked(user, now_utc):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     # Verify user and password
     if user is None:
         # Spend the same hashing time as a real check so response timing does
         # not reveal which emails have accounts.
         verify_password(form_data.password, _TIMING_DUMMY_HASH)
     if not user or not verify_password(form_data.password, user.hashed_password):
+        if user is not None:
+            _record_failed_login(user, now_utc)
+            await db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -226,15 +264,22 @@ async def login_user(
                 detail="MFA code required",
             )
         if not verify_totp_once(user.id, user.mfa_secret, mfa_code, valid_window=1):
+            _record_failed_login(user, now_utc)
+            await db.commit()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid MFA code",
             )
 
+    if user.failed_login_count or user.locked_until:
+        user.failed_login_count = 0
+        user.locked_until = None
+        await db.commit()
+
     # Create access token
     access_token_expires = timedelta(minutes=settings.access_token_expire_minutes)
     access_token = create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
+        data={"sub": user.email, "sv": user.session_version or 0}, expires_delta=access_token_expires
     )
 
     response.set_cookie(
@@ -354,6 +399,7 @@ async def update_automation_preferences(
 @limiter.limit("5/minute")
 async def change_password(
     request: Request,
+    response: Response,
     payload: PasswordChange,
     current_user: User = Depends(get_active_user),
     db: AsyncSession = Depends(get_async_db),
@@ -375,6 +421,8 @@ async def change_password(
             detail="New password must differ from the current password",
         )
     current_user.hashed_password = get_password_hash(payload.new_password)
+    # Ends every other session: older tokens carry the previous session_version.
+    current_user.session_version = (current_user.session_version or 0) + 1
     db.add(current_user)
     db.add(
         AuditLog(
@@ -385,6 +433,21 @@ async def change_password(
         )
     )
     await db.commit()
+
+    # Keep this browser signed in: re-issue its cookie at the new session version.
+    if request.cookies.get("access_token"):
+        response.set_cookie(
+            key="access_token",
+            value=create_access_token(
+                data={"sub": current_user.email, "sv": current_user.session_version},
+                expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
+            ),
+            httponly=True,
+            secure=settings.environment == "production",
+            samesite="lax",
+            max_age=settings.access_token_expire_minutes * 60,
+            path="/",
+        )
 
 
 @router.post("/verify-token")
