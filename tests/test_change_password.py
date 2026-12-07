@@ -90,6 +90,35 @@ class TestChangePassword:
             assert len(entries) == 1
             assert entries[0].target_type == "user"
 
+    def test_password_change_revokes_older_sessions(self, client):
+        old_headers = _register_and_login(client, "revoke@example.com")
+        assert client.get("/api/v1/auth/me", headers=old_headers).status_code == 200
+        resp = client.post(
+            "/api/v1/auth/me/change-password",
+            json={"current_password": "securepass123", "new_password": "newpass4567"},
+            headers=old_headers,
+        )
+        assert resp.status_code == 204, resp.text
+        assert client.get("/api/v1/auth/me", headers=old_headers).status_code == 401
+        fresh = client.post("/api/v1/auth/login", data={
+            "username": "revoke@example.com", "password": "newpass4567",
+        })
+        new_headers = {"Authorization": f"Bearer {fresh.json()['access_token']}"}
+        assert client.get("/api/v1/auth/me", headers=new_headers).status_code == 200
+
+    def test_repeated_failed_logins_lock_the_account(self, client):
+        _register_and_login(client, "lockme@example.com")
+        for _ in range(5):
+            bad = client.post("/api/v1/auth/login", data={
+                "username": "lockme@example.com", "password": "wrong-password-1",
+            })
+            assert bad.status_code == 401
+        locked = client.post("/api/v1/auth/login", data={
+            "username": "lockme@example.com", "password": "securepass123",
+        })
+        assert locked.status_code == 401
+        assert locked.json()["error"]["message"] == "Incorrect email or password"
+
     def test_wrong_current_password_rejected(self, client):
         headers = _register_and_login(client, "wrong@example.com")
         resp = client.post(

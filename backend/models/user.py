@@ -70,6 +70,11 @@ class User(Base):
     sla_days_info = Column(Integer, nullable=False, server_default="30")
     organization = relationship("Organization", back_populates="users")
 
+    # Session revocation and brute-force lockout
+    session_version = Column(Integer, nullable=False, server_default="0", default=0)
+    failed_login_count = Column(Integer, nullable=False, server_default="0", default=0)
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+
     # Slack and webhook URLs
     slack_webhook_url = Column(String, nullable=True)
     webhook_url = Column(String, nullable=True)

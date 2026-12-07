@@ -173,7 +173,8 @@ class GitHubAuthService:
                 # Generate JWT token
                 token_data = {
                     "sub": user.email,
-                    "is_active": user.is_active
+                    "is_active": user.is_active,
+                    "sv": user.session_version or 0,
                 }
 
                 jwt_token = create_access_token(token_data)
