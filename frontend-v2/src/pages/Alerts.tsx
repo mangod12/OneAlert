@@ -603,7 +603,7 @@ export function Alerts() {
             <p>No alerts found</p>
           </div>
         ) : (
-          <table className="w-full text-sm min-w-[500px]">
+          <table className="w-full text-sm min-w-[720px]">
             <thead>
               <tr className="border-b border-surface-700 text-surface-400">
                 <th className="px-4 py-3 text-left w-8 hidden sm:table-cell">
@@ -649,7 +649,7 @@ export function Alerts() {
                       aria-label={`Select alert ${alert.cve_id}`}
                     />
                   </td>
-                  <td className="px-4 py-3 font-mono text-primary-300">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-primary-300">
                     {alert.cve_id}
                     {alert.cve_id && epssScores[alert.cve_id] && (
                       <span
