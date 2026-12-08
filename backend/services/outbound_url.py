@@ -10,6 +10,9 @@ import logging
 import socket
 from urllib.parse import urlsplit
 
+import httpcore
+import httpx
+
 logger = logging.getLogger(__name__)
 
 _BLOCKED_SUFFIXES = (".localhost", ".local", ".internal", ".localdomain", ".home.arpa", ".lan", ".intranet")
@@ -64,3 +67,40 @@ async def public_destination_or_none(url: str | None) -> str | None:
         logger.warning("Skipping unsafe user webhook destination: %s", exc)
         return None
     return url
+
+
+class _PublicOnlyBackend(httpcore.AsyncNetworkBackend):
+    """Resolve once, check the answer, and connect to that exact address.
+
+    The check and the connection use the same lookup, so a host that answers with a
+    public address first and an internal one a moment later (DNS rebinding) cannot
+    reach the internal address. TLS still uses the original host name.
+    """
+
+    def __init__(self) -> None:
+        self._inner = httpcore.AnyIOBackend()
+
+    async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        try:
+            infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        except OSError as exc:
+            raise httpcore.ConnectError(f"Could not resolve {host}") from exc
+        addresses = [info[4][0] for info in infos]
+        if not addresses or not all(_is_public_ip(item) for item in addresses):
+            raise httpcore.ConnectError("Webhook host resolves to a non-public address")
+        return await self._inner.connect_tcp(
+            addresses[0], port, timeout=timeout, local_address=local_address, socket_options=socket_options
+        )
+
+    async def connect_unix_socket(self, path, timeout=None, socket_options=None):
+        raise httpcore.ConnectError("Unix sockets are not allowed")
+
+    async def sleep(self, seconds):
+        await self._inner.sleep(seconds)
+
+
+def public_only_client(**kwargs) -> httpx.AsyncClient:
+    """httpx client that can only connect to public addresses, checked at connect time."""
+    transport = httpx.AsyncHTTPTransport()
+    transport._pool._network_backend = _PublicOnlyBackend()
+    return httpx.AsyncClient(transport=transport, follow_redirects=False, **kwargs)

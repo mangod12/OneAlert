@@ -44,9 +44,10 @@ async def notify_investigation_event(
         message += f"\nOpen in OneAlert: {link_path}"
     tasks = []
     if slack_url:
-        tasks.append(SlackNotificationService(slack_url).send(message))
+        tasks.append(SlackNotificationService(slack_url, public_only=bool(user_slack)).send(message))
     if webhook_url:
-        tasks.append(WebhookNotificationService(webhook_url).send(message, title=title, link=link_path))
+        webhook = WebhookNotificationService(webhook_url, public_only=bool(user_webhook))
+        tasks.append(webhook.send(message, title=title, link=link_path))
     # return_exceptions: a broken webhook must not lose the in-app notification or the other channel
     results = await asyncio.gather(*tasks, return_exceptions=True)
     for result in results:

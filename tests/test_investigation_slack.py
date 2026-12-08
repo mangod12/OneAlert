@@ -68,7 +68,7 @@ async def test_slack_receives_investigation_event(mock_email, mock_senders):
         body="sam@example.com assigned you an investigation.",
         link_path="/app/cases/12",
     )
-    slack_cls.assert_called_once_with("https://hooks.slack.com/services/abc")
+    slack_cls.assert_called_once_with("https://hooks.slack.com/services/abc", public_only=True)
     message = slack_cls.return_value.send.await_args.args[0]
     assert "Case #12 assigned to you" in message
     assert "sam@example.com assigned you an investigation." in message
@@ -87,7 +87,7 @@ async def test_generic_webhook_receives_investigation_event(mock_email, mock_sen
         title="Investigation overdue: Suspicious OAuth grant",
         body="Investigation #9 passed its SLA target.",
     )
-    webhook_cls.assert_called_once_with("https://security.example.com/hook")
+    webhook_cls.assert_called_once_with("https://security.example.com/hook", public_only=True)
     webhook_cls.return_value.send.assert_awaited_once()
 
 
@@ -141,7 +141,7 @@ async def test_env_default_webhook_used_when_user_has_none(mock_email, mock_send
     await notify_investigation_event(
         make_user(), kind="incident_escalated", severity="critical", title="t", body="b"
     )
-    slack_cls.assert_called_once_with("https://hooks.slack.com/services/org")
+    slack_cls.assert_called_once_with("https://hooks.slack.com/services/org", public_only=False)
 
 
 @pytest.mark.asyncio
@@ -152,4 +152,4 @@ async def test_user_webhook_wins_over_env_default(mock_email, mock_senders, monk
     await notify_investigation_event(
         user, kind="incident_escalated", severity="critical", title="t", body="b"
     )
-    slack_cls.assert_called_once_with("https://hooks.slack.com/services/personal")
+    slack_cls.assert_called_once_with("https://hooks.slack.com/services/personal", public_only=True)

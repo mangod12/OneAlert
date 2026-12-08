@@ -189,8 +189,8 @@ async def _notify_all_services(message: str, user: User = None, **kwargs):
     user_webhook = await public_destination_or_none(getattr(user, 'webhook_url', None))
     slack_url = user_slack or _default_slack_webhook
     webhook_url = user_webhook or _default_generic_webhook
-    slack_service = SlackNotificationService(slack_url) if slack_url else None
-    webhook_service = WebhookNotificationService(webhook_url) if webhook_url else None
+    slack_service = SlackNotificationService(slack_url, public_only=bool(user_slack)) if slack_url else None
+    webhook_service = WebhookNotificationService(webhook_url, public_only=bool(user_webhook)) if webhook_url else None
     tasks = []
     if slack_service:
         tasks.append(slack_service.send(message, **kwargs))
