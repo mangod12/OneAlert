@@ -94,3 +94,34 @@ async def test_alert_delivery_never_posts_to_internal_user_webhook(monkeypatch):
     await alert_checker._notify_all_services("hello", user=user)
     slack_cls.assert_not_called()
     webhook_cls.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_pinned_client_blocks_rebinding_to_internal_address(monkeypatch):
+    """The connection re-resolves; an internal answer at connect time is refused."""
+    import httpcore
+
+    async def fake_getaddrinfo(self, host, port, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", port))]
+
+    monkeypatch.setattr("asyncio.BaseEventLoop.getaddrinfo", fake_getaddrinfo)
+    backend = outbound_url._PublicOnlyBackend()
+    with pytest.raises(httpcore.ConnectError):
+        await backend.connect_tcp("hooks.example.com", 443)
+
+
+@pytest.mark.asyncio
+async def test_pinned_client_connects_to_the_checked_address(monkeypatch):
+    seen = {}
+
+    async def fake_getaddrinfo(self, host, port, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    async def fake_connect(self, host, port, **kwargs):
+        seen["host"] = host
+        return object()
+
+    monkeypatch.setattr("asyncio.BaseEventLoop.getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr("httpcore.AnyIOBackend.connect_tcp", fake_connect)
+    await outbound_url._PublicOnlyBackend().connect_tcp("hooks.example.com", 443)
+    assert seen["host"] == "93.184.216.34"
