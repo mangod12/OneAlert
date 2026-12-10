@@ -168,3 +168,92 @@ class TestChangePassword:
             json={"current_password": "securepass123", "new_password": "newpass4567"},
         )
         assert resp.status_code == 401, resp.text
+
+
+def _bad_login(client, email, password="wrong-password-1"):
+    return client.post("/api/v1/auth/login", data={"username": email, "password": password})
+
+
+class TestLockoutAndSessionEdgeCases:
+    def test_successful_login_resets_the_failure_counter(self, client):
+        _register_and_login(client, "reset@example.com")
+        for _ in range(4):
+            assert _bad_login(client, "reset@example.com").status_code == 401
+        ok = client.post("/api/v1/auth/login", data={
+            "username": "reset@example.com", "password": "securepass123",
+        })
+        assert ok.status_code == 200
+        # Four more failures would lock the account if the earlier four still counted.
+        for _ in range(4):
+            assert _bad_login(client, "reset@example.com").status_code == 401
+        again = client.post("/api/v1/auth/login", data={
+            "username": "reset@example.com", "password": "securepass123",
+        })
+        assert again.status_code == 200
+
+    def test_unknown_email_gets_the_same_answer_as_a_wrong_password(self, client):
+        _register_and_login(client, "known@example.com")
+        wrong = _bad_login(client, "known@example.com")
+        unknown = _bad_login(client, "nobody@example.com")
+        assert wrong.status_code == unknown.status_code == 401
+        assert wrong.json()["error"] == unknown.json()["error"]
+        for _ in range(8):
+            assert _bad_login(client, "nobody@example.com").status_code == 401
+        with _TestingSessionLocal() as db:
+            assert db.scalar(select(User).where(User.email == "nobody@example.com")) is None
+
+    def test_lock_ends_when_the_lock_time_passes(self, client):
+        from datetime import UTC, datetime, timedelta
+
+        _register_and_login(client, "expire@example.com")
+        for _ in range(5):
+            _bad_login(client, "expire@example.com")
+        good = {"username": "expire@example.com", "password": "securepass123"}
+        assert client.post("/api/v1/auth/login", data=good).status_code == 401
+        with _TestingSessionLocal() as db:
+            user = db.scalar(select(User).where(User.email == "expire@example.com"))
+            assert user.locked_until is not None
+            user.locked_until = datetime.now(UTC) - timedelta(seconds=1)
+            db.commit()
+        assert client.post("/api/v1/auth/login", data=good).status_code == 200
+
+    def test_locking_one_account_does_not_lock_another(self, client):
+        _register_and_login(client, "victim@example.com")
+        _register_and_login(client, "bystander@example.com")
+        for _ in range(5):
+            _bad_login(client, "victim@example.com")
+        ok = client.post("/api/v1/auth/login", data={
+            "username": "bystander@example.com", "password": "securepass123",
+        })
+        assert ok.status_code == 200
+
+    def test_failed_password_change_keeps_the_session(self, client):
+        headers = _register_and_login(client, "keep@example.com")
+        bad = client.post(
+            "/api/v1/auth/me/change-password",
+            json={"current_password": "not-the-password", "new_password": "newpass4567"},
+            headers=headers,
+        )
+        assert bad.status_code == 400
+        assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+
+    def test_token_with_a_future_session_version_is_rejected(self, client):
+        _register_and_login(client, "future@example.com")
+        forged = create_access_token({"sub": "future@example.com", "sv": 99})
+        resp = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {forged}"})
+        assert resp.status_code == 401
+
+    def test_two_password_changes_revoke_every_earlier_session(self, client):
+        first = _register_and_login(client, "twice@example.com")
+        client.post("/api/v1/auth/me/change-password",
+                    json={"current_password": "securepass123", "new_password": "newpass4567"}, headers=first)
+        second = client.post("/api/v1/auth/login", data={
+            "username": "twice@example.com", "password": "newpass4567",
+        })
+        second_headers = {"Authorization": f"Bearer {second.json()['access_token']}"}
+        resp = client.post("/api/v1/auth/me/change-password",
+                           json={"current_password": "newpass4567", "new_password": "thirdpass789"},
+                           headers=second_headers)
+        assert resp.status_code == 204
+        assert client.get("/api/v1/auth/me", headers=first).status_code == 401
+        assert client.get("/api/v1/auth/me", headers=second_headers).status_code == 401
