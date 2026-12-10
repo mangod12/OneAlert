@@ -7,13 +7,14 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.middleware import SlowAPIMiddleware
 
 from backend.config import settings
+from backend.dependencies.user_dependencies import require_role
 from backend.logging_config import setup_logging
 from backend.middleware.body_limit import BodyLimitMiddleware
 from backend.middleware.metrics import MetricsMiddleware, get_metrics_summary
@@ -248,7 +249,7 @@ async def health_ready():
 
 
 @app.get("/metrics")
-async def metrics_endpoint():
+async def metrics_endpoint(user=Depends(require_role("admin"))):
     """Return in-memory request metrics summary."""
     return {"success": True, "data": get_metrics_summary()}
 
