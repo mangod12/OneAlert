@@ -54,15 +54,43 @@ def test_health_ready_does_not_expose_database_exception():
     assert "sensitive database path" not in response.text
 
 
-def test_metrics_endpoint_returns_data():
-    """GET /metrics returns metrics data structure."""
-    # Make a request first so there is data
+def test_metrics_endpoint_requires_admin():
+    """GET /metrics is not public: it lists every endpoint the server has seen."""
     client.get("/health/live")
-    response = client.get("/metrics")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["success"] is True
-    assert "data" in data
+    assert client.get("/metrics").status_code == 401
+
+
+def test_metrics_endpoint_returns_data_for_admin():
+    from types import SimpleNamespace
+
+    from backend.routers.auth import get_current_user
+
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=1, role="admin")
+    try:
+        client.get("/health/live")
+        response = client.get("/metrics")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert "GET /health/live" in data["data"]
+        app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=2, role="analyst")
+        assert client.get("/metrics").status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_metrics_keys_use_route_templates_and_are_bounded():
+    """Random or ID-bearing URLs must not create new keys without limit."""
+    from backend.middleware.metrics import MAX_METRIC_KEYS
+
+    for i in range(MAX_METRIC_KEYS + 50):
+        client.get(f"/no-such-path-{i}")
+    summary = get_metrics_summary()
+    assert len(summary) <= MAX_METRIC_KEYS + 1
+    assert not any("no-such-path" in key for key in summary)
+    assert "GET unmatched" in summary
+    client.get("/api/v1/cases/987654")
+    assert not any("987654" in key for key in get_metrics_summary())
 
 
 def test_metrics_middleware_tracks_requests():
