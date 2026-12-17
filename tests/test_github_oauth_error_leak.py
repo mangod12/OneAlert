@@ -34,10 +34,11 @@ async def test_github_login_misconfiguration_hides_value_error(monkeypatch):
     async with AsyncClient(transport=transport, base_url="https://test") as client:
         response = await client.get("/api/v1/auth/github/login")
 
-    assert response.status_code == 500
+    # Missing OAuth credentials are a configuration state, not a server fault.
+    assert response.status_code == 503
     detail = response.json()["error"]["message"]
     assert "supersecret" not in detail
-    assert detail == "GitHub sign-in is not configured correctly"
+    assert detail == "GitHub sign-in is not available on this deployment"
 
 
 @pytest.mark.asyncio
