@@ -34,6 +34,11 @@ class GitHubAuthService:
         if not self.client_id or not self.client_secret:
             logger.warning("GitHub OAuth credentials not configured")
 
+    @property
+    def is_configured(self) -> bool:
+        """True when this deployment can actually start a GitHub sign-in."""
+        return bool(self.client_id and self.client_secret)
+
     def get_authorization_url(self, state: str | None = None) -> str:
         """
         Generate GitHub OAuth authorization URL.

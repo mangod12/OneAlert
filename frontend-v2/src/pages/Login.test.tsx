@@ -91,3 +91,29 @@ describe('Login MFA challenge', () => {
     expect(screen.queryByLabelText('Authenticator code')).toBeNull();
   });
 });
+
+
+describe('Login sign-in providers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.setState({
+      user: null, isAuthenticated: false, hasCheckedSession: false,
+      isLoading: false, error: null,
+    } as never);
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('offers GitHub only when the deployment can complete it', async () => {
+    mockGet.mockResolvedValue({ data: { github: false } } as never);
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/auth/providers'));
+    expect(screen.queryByRole('button', { name: /continue with github/i })).toBeNull();
+
+    cleanup();
+    mockGet.mockResolvedValue({ data: { github: true } } as never);
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /continue with github/i })).toBeTruthy();
+  });
+});
