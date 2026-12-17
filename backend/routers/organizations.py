@@ -383,12 +383,14 @@ async def list_org_members(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_async_db),
 ):
-    """List all members of the current user's organization."""
+    """List all members of the current user's organization.
+
+    An account with no organization is its own roster. The alert and case screens build
+    their assignee lists from this endpoint, so a 404 left solo accounts unable to assign
+    anything to anyone, including themselves.
+    """
     if current_user.org_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User does not belong to an organization",
-        )
+        return [current_user]
 
     result = await db.execute(
         select(User).where(User.org_id == current_user.org_id)
