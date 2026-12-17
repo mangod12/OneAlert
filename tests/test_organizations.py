@@ -336,6 +336,21 @@ class TestOrganizationMembers:
         assert "alice@example.com" in emails
         assert len(members) == 2
 
+    def test_account_without_an_organization_lists_itself(self, client):
+        """Solo accounts still get an assignee roster: the alert and case screens need one."""
+        solo_h = register_and_login(client, "solo@example.com")
+
+        resp = client.get("/api/v1/orgs/me/members", headers=solo_h)
+
+        assert resp.status_code == 200
+        members = resp.json()
+        assert [m["email"] for m in members] == ["solo@example.com"]
+        assert members[0]["is_active"] is True
+        assert "hashed_password" not in members[0]
+
+    def test_members_requires_a_session(self, client):
+        assert client.get("/api/v1/orgs/me/members").status_code == 401
+
     def test_list_members_does_not_expose_webhook_secrets(self, client):
         """Member directory responses never contain notification credentials."""
         admin_h = register_and_login(client, "admin@example.com")
