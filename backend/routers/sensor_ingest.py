@@ -171,6 +171,13 @@ async def ingest_single_device(
     db: AsyncSession = Depends(get_async_db)
 ):
     """Ingest a single discovered device (for real-time sensors)."""
+    # A payload the caller can fix is their error, not a server fault.
+    ip_address = device_data.get("ip_address")
+    if not isinstance(ip_address, str) or not ip_address.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Device payload must include a nonempty ip_address",
+        )
 
     try:
         result = await _process_ingested_device(
@@ -184,6 +191,13 @@ async def ingest_single_device(
             "action": result.get("status")
         }
 
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Device payload is not valid",
+        ) from e
     except Exception as e:
         logger.exception("Single device ingestion failed")
         raise HTTPException(
