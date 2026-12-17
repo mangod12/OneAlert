@@ -1,4 +1,4 @@
-"""A path identifier too large for the database is a client error, not a 500."""
+"""A path identifier too large for the database is a validation error, not a 500."""
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -18,9 +18,9 @@ def test_oversized_identifier_is_rejected_before_the_query_layer():
         "/api/v1/cases/" + "9" * 40,
     ):
         response = client.get(path)
-        assert response.status_code == 400, path
+        assert response.status_code == 422, path
         assert response.json()["error"] == {
-            "code": "HTTP_400", "message": "Path identifier is out of range",
+            "code": "HTTP_422", "message": "Path identifier is out of range",
         }
 
 
