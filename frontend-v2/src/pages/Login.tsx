@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Activity, LockKeyhole, Shield, ShieldCheck } from 'lucide-react';
+import apiClient from '../api/client';
 import { useAuthStore } from '../stores/authStore';
 
 export function Login() {
@@ -9,9 +10,19 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
+  const [githubSignInAvailable, setGithubSignInAvailable] = useState(false);
   const { login, isLoading, error, clearError } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Offer GitHub only where the deployment can actually complete the sign-in.
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve(apiClient.get('/auth/providers'))
+      .then(res => { if (active) setGithubSignInAvailable(res?.data?.github === true); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -93,10 +104,14 @@ export function Login() {
               </button>
             </form>
 
+            {githubSignInAvailable && (
             <div className="my-5 flex items-center gap-3 text-xs text-surface-500"><span className="h-px flex-1 bg-surface-700" />or<span className="h-px flex-1 bg-surface-700" /></div>
+            )}
+            {githubSignInAvailable && (
             <button type="button" onClick={() => { window.location.href = '/api/v1/auth/github/login'; }} className="flex w-full items-center justify-center gap-2 rounded-md border border-surface-600 bg-surface-800 px-4 py-2.5 font-semibold text-surface-100 hover:border-surface-500 hover:bg-surface-700">
               <svg className="h-5 w-5" aria-hidden="true" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .5a12 12 0 0 0-3.79 23.38c.6.11.82-.26.82-.58v-2.1c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.11-3.18 0 0 1.01-.32 3.3 1.23A11.5 11.5 0 0 1 12 6.4c1.02 0 2.05.14 3.01.4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z" /></svg> Continue with GitHub
             </button>
+            )}
 
             <p className="mt-6 text-center text-sm text-surface-400">Don't have an account? <Link to="/register" className="font-semibold text-primary-300 hover:text-primary-200">Sign up</Link></p>
           </div>

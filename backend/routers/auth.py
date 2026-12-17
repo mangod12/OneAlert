@@ -456,6 +456,12 @@ async def verify_user_token(current_user: User = Depends(get_active_user)):
     return {"valid": True, "user_id": current_user.id, "email": current_user.email}
 
 
+@router.get("/providers")
+async def auth_providers():
+    """Which sign-in methods this deployment offers, so the login screen shows only usable ones."""
+    return {"github": github_auth_service.is_configured}
+
+
 @router.get("/github/login")
 async def github_login():
     """Get GitHub OAuth authorization URL."""
@@ -465,10 +471,11 @@ async def github_login():
         auth_url = github_auth_service.get_authorization_url(oauth_state)
         return {"auth_url": auth_url}
     except ValueError as e:
-        logger.error("GitHub OAuth is misconfigured: %s", e)
+        # A deployment without OAuth credentials is not a server fault.
+        logger.warning("GitHub OAuth is not configured: %s", e)
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="GitHub sign-in is not configured correctly",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="GitHub sign-in is not available on this deployment",
         ) from e
     except Exception as e:
         logger.error("Failed to generate GitHub auth URL: %s", type(e).__name__)
