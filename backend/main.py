@@ -18,6 +18,7 @@ from backend.dependencies.user_dependencies import require_role
 from backend.logging_config import setup_logging
 from backend.middleware.body_limit import BodyLimitMiddleware
 from backend.middleware.metrics import MetricsMiddleware, get_metrics_summary
+from backend.middleware.path_id_range import PathIdentifierRangeMiddleware
 from backend.middleware.rate_limiter import RateLimitExceeded, limiter, rate_limit_exceeded_handler
 from backend.middleware.request_id import RequestIDMiddleware
 from backend.middleware.security_headers import SecurityHeadersMiddleware
@@ -132,6 +133,9 @@ app.add_middleware(SlowAPIMiddleware)
 
 # Cap request bodies before any endpoint buffers them
 app.add_middleware(BodyLimitMiddleware)
+
+# Reject identifiers the database cannot hold before they reach a query
+app.add_middleware(PathIdentifierRangeMiddleware)
 
 # Security headers on all responses
 app.add_middleware(SecurityHeadersMiddleware)
