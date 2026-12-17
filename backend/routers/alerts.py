@@ -33,6 +33,7 @@ from backend.models.alert import (
 from backend.models.asset import Asset
 from backend.models.case import Case, CaseAlert
 from backend.models.notification import Notification
+from backend.models.remediation import RemediationAction
 from backend.models.user import User
 from backend.routers.alert_investigation import router as investigation_router
 from backend.routers.auth import get_active_user
@@ -916,7 +917,6 @@ async def get_alert_remediations(
     db: AsyncSession = Depends(get_async_db)
 ):
     """Get remediation actions for an alert. Generates on-demand if none exist."""
-    from backend.models.remediation import RemediationAction
     from backend.services.remediation_engine import generate_remediations
 
     # Get alert
