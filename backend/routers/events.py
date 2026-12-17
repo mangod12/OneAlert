@@ -360,6 +360,25 @@ async def list_event_sources(
     return result.scalars().all()
 
 
+MAX_EVENT_TYPES = 200
+
+
+@router.get("/types")
+async def list_event_types(
+    current_user: User = Depends(get_active_user),
+    db: AsyncSession = Depends(get_async_db),
+):
+    """Recorded event types for this account, so the Events page type filter can list them."""
+    rows = await db.execute(
+        select(SecurityEvent.event_type)
+        .where(SecurityEvent.user_id == current_user.id, SecurityEvent.event_type.is_not(None))
+        .group_by(SecurityEvent.event_type)
+        .order_by(SecurityEvent.event_type)
+        .limit(MAX_EVENT_TYPES)
+    )
+    return {"types": [name for name in rows.scalars().all() if name]}
+
+
 @router.get("/stats")
 async def event_stats(
     current_user: User = Depends(get_active_user),
